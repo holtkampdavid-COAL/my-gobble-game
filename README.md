@@ -18,3 +18,9 @@ Phones connect directly to each other over WebRTC. The free PeerJS service (`0.p
 How it works: the host phone runs the clock, the SUPER STAR and the computer players. Each phone moves its own hole, keeps its own score, and sends both out 15 times a second (`net.js`, and the multiplayer section of `game.js`). Every phone builds the same city from a shared seed.
 
 For local testing, run a PeerJS server and add `?peer=127.0.0.1:9000` to the URL.
+
+## Releasing an update
+
+Phones keep old copies of the page for a few minutes. For each release, raise the version number by one in all of these places:
+`version.json`, `window.APP_V` in `index.html`, and every `?v=` in `index.html` and in the imports at the top of `game.js`.
+An open page that finds a newer `version.json` reloads itself.

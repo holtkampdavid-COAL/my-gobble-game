@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=2';
+import { CanvasView, paintRoads } from './canvas-view.js?v=3';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=2';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=3';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3507,11 +3507,26 @@ function newGame(){
   initPhysics();
   UNL=UNLOCKS.filter(u=>objs.some(o=>o.k===u[0]));
   for(const[k]of UNL)if(T[k].r<player.rTo*.92)unlocked.add(k);
-  roundLen=winBy==='score'?2400:timeLen;timeLeft=roundLen;raceT=0;state='play';resetStar();cam.x=player.x;cam.y=player.y;cam.D=targetD(player.rTo);
+  roundLen=winBy==='score'?2400:timeLen;timeLeft=roundLen;raceT=0;state='play';resetStar();introStart();
   ['menu','over'].forEach(i=>$(i).classList.add('hidden'));
   ['topl','timer','board','mute','pause'].forEach(i=>$(i).classList.remove('hidden'));paused=false;$('pausem').classList.add('hidden');
-  qualityClock=-2;updateHud();
+  qualityClock=-2-INTRO;updateHud();
 }
+// where the camera looks to follow the player, stopping at the edge of town
+function camTarget(Dn){const hw=Dn*.36*Math.max(.45,Math.min(1.6,camera.aspect)),nearZ=Dn*.33,farZ=Dn*.45;
+  return[hw*2<W?clamp(player.x,hw,W-hw):W/2,nearZ+farZ<W?clamp(player.y,farZ,W-nearZ):W/2];}
+/* ---- start of a round: 3 seconds looking over the whole city and everyone in it, then a swoop down to you ---- */
+const INTRO=3,INTRO_HOLD=1.3;let introT=0;
+function overviewD(){return W*1.36/Math.min(1,Math.max(.46,camera.aspect));}
+function introStart(){introT=INTRO;cam.x=W/2;cam.y=W*.56;cam.D=overviewD();introMsg();}
+function introMsg(){const e=$('msg');e.textContent=(MP.on?'Find your friends!':'Here\'s the town!')+'\n'+Math.max(1,Math.ceil(introT));e.style.display='block';msgT=0;}
+function introStep(dt){introT=Math.max(0,introT-dt);
+  for(const h of holes){if(h.net)netHole(h,dt);h.chomp=Math.max(0,(h.chomp||0)-dt*4);}
+  const D0=overviewD(),D1=targetD(player.rTo),k=clamp((INTRO-introT-INTRO_HOLD)/(INTRO-INTRO_HOLD),0,1),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  const drift=Math.sin((INTRO-introT)*1.1)*W*.02;
+  cam.D=D0+(D1-D0)*e;const[tx,ty]=camTarget(cam.D);cam.x=W/2+drift+(tx-W/2-drift)*e;cam.y=W*.56+(ty-W*.56)*e;
+  if(MP.on)mpTick(dt);
+  if(introT>0)introMsg();else{showMsg('GO!',.8);updateHud();}}
 function targetD(r){const base=(212+5.5*r)*(camera.aspect<1?1.08:1.45);return Math.max(base,2.2*r/(.344*Math.min(1,camera.aspect)));}   // mouth (with its lips) stays well inside the screen   // pulls back more gently as you grow
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');toastT=2.2;}
 function showMsg(t,s){const e=$('msg');e.textContent=t;e.style.display='block';msgT=s;}
@@ -3870,6 +3885,7 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
       const ea=Math.min(1,dt*5);o.vx+=((o.tvx||0)-o.vx)*ea;o.vy+=((o.tvy||0)-o.vy)*ea;if(Math.abs(o.vx)+Math.abs(o.vy)<.5&&!o.tvx&&!o.tvy)o.vx=o.vy=0;
       o.x=clamp(o.x+o.vx*dt,o.wb[0]+6,o.wb[2]-6);o.y=clamp(o.y+o.vy*dt,o.wb[1]+6,o.wb[3]-6);}}
   if(state!=='play'){cam.x+=dt*22;cam.y+=dt*10;if(cam.x>W-350)cam.x=350;if(cam.y>W-350)cam.y=350;cam.D=targetD(55);return;}
+  if(introT>0){introStep(dt);return;}
   timeLeft-=dt;raceT+=dt;
   if(MP.on&&!MP.host){if(timeLeft<0)timeLeft=0;}
   else{if(winBy==='score'&&holes.some(h=>h.score>=goal)){updateHud();endGame();return;}
@@ -3900,8 +3916,7 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
   runSpawner(dt);
   if(MP.on)mpTick(dt);
   // follow the player, but stop at the edge of town so the city always fills the screen
-  const Dn=cam.D,hw=Dn*.36*Math.max(.45,Math.min(1.6,camera.aspect)),nearZ=Dn*.33,farZ=Dn*.45;
-  const tx=hw*2<W?clamp(player.x,hw,W-hw):W/2,ty=nearZ+farZ<W?clamp(player.y,farZ,W-nearZ):W/2;
+  const[tx,ty]=camTarget(cam.D);
   cam.x+=(tx-cam.x)*Math.min(1,dt*3.5);cam.y+=(ty-cam.y)*Math.min(1,dt*3.5);
   cam.D+=(targetD(player.rTo)-cam.D)*Math.min(1,dt*2.2);
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('show');}

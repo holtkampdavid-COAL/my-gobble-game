@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js';
+import { CanvasView, paintRoads } from './canvas-view.js?v=2';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=2';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);

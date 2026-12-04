@@ -1,0 +1,10 @@
+# Files listed here stay on this computer and are never uploaded to GitHub.
+
+# Office lock files and Windows clutter
+~$*
+*.tmp
+desktop.ini
+Thumbs.db
+
+# Zip copies of the game
+*.zip

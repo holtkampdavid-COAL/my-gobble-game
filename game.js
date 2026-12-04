@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=5';
+import { CanvasView, paintRoads } from './canvas-view.js?v=6';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=5';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=6';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3515,6 +3515,12 @@ function newGame(){
   ['topl','timer','board','mute','pause'].forEach(i=>$(i).classList.remove('hidden'));paused=false;$('pausem').classList.add('hidden');
   qualityClock=-2-INTRO;updateHud();last=performance.now();
 }
+function gameplayCameraTarget(distance){
+  const halfWidth=distance*.36*clamp(CW/CH,.45,1.6);
+  const near=distance*.33, far=distance*.45;
+  return [2*halfWidth<W?clamp(player.x,halfWidth,W-halfWidth):W/2,
+    near+far<W?clamp(player.y,far,W-near):W/2];
+}
 // Ground intersections of the top and bottom screen edges at camera distance 1.
 function groundFootprint(pitch,aspect){
   const lens=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
@@ -3522,7 +3528,7 @@ function groundFootprint(pitch,aspect){
   const far=lens/(sin-tilt), near=lens/(sin+tilt);
   return {far,near,halfWidth:aspect*sin*far,nearHalfWidth:aspect*sin*near};
 }
-function camTarget(D,x,y,foot){
+function introCameraTarget(D,x,y,foot){
   const half=D*foot.halfWidth, north=D*foot.far, south=D*foot.near;
   return [2*half<W?clamp(x,half,W-half):W/2,
     north+south<W?clamp(y,north,W-south):(W+north-south)/2];
@@ -3575,14 +3581,18 @@ function placeIntroCamera(){
   const travel=Math.hypot(to.x-from.x,to.y-from.y);
   const lift=4*glide*(1-glide)*travel*.27;
   cam.D=Math.min(fit,Math.max(1,sideRoom),mix(mix(visitD,overviewD,opening),followD,landing)+lift);
-  [cam.x,cam.y]=camTarget(cam.D,x,y,foot);
+  [cam.x,cam.y]=introCameraTarget(cam.D,x,y,foot);
 }
 function introStep(dt,elapsed){
   introT=Math.max(0,introT-elapsed);
   for(const h of holes)if(h.net&&h.buf.length)netHole(h,dt);
   if(MP.on)mpTick(dt);
   if(introT>0)introMessage();
-  else{placeIntroCamera();showMsg('GO!',.8);updateHud();}
+  else{
+    cam.D=targetD(player.rTo);
+    [cam.x,cam.y]=gameplayCameraTarget(cam.D);
+    showMsg('GO!',.8);updateHud();
+  }
 }
 function targetD(r){const aspect=CW/CH,base=(212+5.5*r)*(aspect<1?1.08:1.45);return Math.max(base,2.2*r/(.344*Math.min(1,aspect)));}   // mouth (with its lips) stays well inside the screen
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');toastT=2.2;}
@@ -3972,12 +3982,7 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if
     if(Math.hypot(a.x-b.x,a.y-b.y)<(sa?Math.max(a.r-b.r*.5,a.r*.7+b.r*.3):a.r-b.r*.5))eatHole(a,b);}
   runSpawner(dt);
   if(MP.on)mpTick(dt);
-  // follow the player, but stop at the edge of town so the city always fills the screen
-  const foot=groundFootprint(playPitch,CW/CH);
-  let [tx,ty]=camTarget(cam.D,player.x,player.y,foot);
-  // Keep the player visible as the follow camera eases back to its usual zoom at a corner.
-  const sideRoom=.84*foot.nearHalfWidth*cam.D;
-  tx=clamp(tx,player.x-sideRoom,player.x+sideRoom);
+  const [tx,ty]=gameplayCameraTarget(cam.D);
   cam.x+=(tx-cam.x)*Math.min(1,dt*3.5);cam.y+=(ty-cam.y)*Math.min(1,dt*3.5);
   cam.D+=(targetD(player.rTo)-cam.D)*Math.min(1,dt*2.2);
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('show');}

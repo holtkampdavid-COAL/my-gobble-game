@@ -37,6 +37,7 @@
       </h1>
       <div class="tag">Swallow the city. Get huge. Be the biggest hole!</div>
       <button class="go" id="play" disabled>Loading…</button>
+      <button class="friends" id="mpBtn">Play with friends</button>
       <div class="how">Drag anywhere to steer · mouse or arrow keys on a computer</div>
       <div class="how" id="best"></div>
     </div>
@@ -75,6 +76,29 @@
   </div>
 </div>
 
+<div id="mp" class="overlay hidden">
+  <div class="card">
+    <div class="big">Play with friends</div>
+    <div id="mpHome">
+      <p class="sub">Up to 4 phones on the same Wi-Fi. One phone hosts, the others join with its code.</p>
+      <button class="go" id="mpHost">HOST A GAME</button>
+      <div class="mpor">or join a friend's game</div>
+      <div class="mpjoin"><input type="text" id="mpCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Game code"><button class="go" id="mpJoin">JOIN</button></div>
+    </div>
+    <div id="mpRoom" class="hidden">
+      <div class="sub" style="margin-bottom:0">Game code</div>
+      <div class="mpcode" id="mpCodeV">----</div>
+      <p class="sub" id="mpHint"></p>
+      <div class="mplist" id="mpList"></div>
+      <label class="mpbots" id="mpBotsL"><input type="checkbox" id="mpBots" checked> Fill open spots with computer players</label>
+      <p class="sub" id="mpSet" style="font-size:13px;margin:6px 0 0">The round uses the city and settings picked on the menu.</p>
+      <button class="go" id="mpStart">START</button>
+    </div>
+    <p class="mperr" id="mpErr" role="alert"></p>
+    <button class="opt" id="mpBack" style="margin-top:8px;width:100%">Back</button>
+  </div>
+</div>
+
 <div id="over" class="overlay hidden">
   <div class="card">
     <div id="place" class="big"></div>
@@ -85,6 +109,7 @@
   </div>
 </div>
 
+<script src="./vendor/peerjs.min.js"></script>
 <script type="module" src="./game.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { CanvasView, paintRoads } from './canvas-view.js';
 import RAPIER from './vendor/rapier.es.js';
+import { Net, cleanCode, MAX_GUESTS } from './net.js';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3495,11 +3496,14 @@ skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
 function newTown(){genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
 function newGame(){
   clearBanners();for(const h of holes)disposeHole(h);clearPopups();pend={pts:0,t:0};tilting.clear();ghosted.clear();for(const g of ghostPool)g.visible=false;
-  newTown();holes=[];unlocked=new Set();shake=0;
-  player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);holes.push(player);
-  const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,5);
-  for(const[n,c]of pool)holes.push(mkHole(n,c,true));
-  for(const h of holes){spawn(h);holeMeshes(h);}
+  if(MP.on)seededTown(MP.seed);else newTown();holes=[];unlocked=new Set();shake=0;
+  if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
+  else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
+  player.human=true;player.pid=MP.on?MP.me:'me';holes.push(player);
+  if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;if(!own){h.net=true;h.buf=[];}holes.push(h);}}
+  else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,5);
+  for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
+  for(const h of holes){spawn(h);holeMeshes(h);if(h.net)h.alive=false;}
   initPhysics();
   UNL=UNLOCKS.filter(u=>objs.some(o=>o.k===u[0]));
   for(const[k]of UNL)if(T[k].r<player.rTo*.92)unlocked.add(k);
@@ -3514,6 +3518,7 @@ function showMsg(t,s){const e=$('msg');e.textContent=t;e.style.display='block';m
 function rank(){return holes.slice().sort((a,b)=>b.score-a.score);}
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
 function endGame(){
+  if(MP.on&&MP.host)mpSend({t:'end',sc:holes.map(h=>[h.pid,h.score])});
   state='over';clearBanners();resetStar();const rk=rank(),pos=rk.indexOf(player)+1;
   const medal=['1st','2nd','3rd'];
   $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
@@ -3521,7 +3526,7 @@ function endGame(){
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   $('results').innerHTML=rk.map((h,i)=>`<div class="${h===player?'me':''}"><span>${i+1}. <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h.color}"></span> ${esc(h.name)}</span><span>${h.score}</span></div>`).join('');
-  $('over').classList.remove('hidden');['topl','timer','board','pause'].forEach(i=>$(i).classList.add('hidden'));
+  mpOverButtons();$('over').classList.remove('hidden');['topl','timer','board','pause'].forEach(i=>$(i).classList.add('hidden'));
   for(const h of holes)if(h.m)h.m.el.style.display='none';
   chime();
 }
@@ -3542,10 +3547,10 @@ function clearPopups(){for(const p of popups)p.el.remove();popups=[];}
 /* ================= AI ================= */
 function think(b){
   let fx=0,fy=0,bestT=null,bestS=0;
-  if(b.starT>0){let bt=null,bd=1e9;for(const h of holes){if(h===b||!h.alive||h.starT>0||(mode==='easy'&&h===player))continue;const d=Math.hypot(h.x-b.x,h.y-b.y);if(d<bd&&d<1100){bd=d;bt=h;}}if(bt){b.target=bt;return;}}
+  if(b.starT>0){let bt=null,bd=1e9;for(const h of holes){if(h===b||!h.alive||h.starT>0||(mode==='easy'&&h.human))continue;const d=Math.hypot(h.x-b.x,h.y-b.y);if(d<bd&&d<1100){bd=d;bt=h;}}if(bt){b.target=bt;return;}}
   for(const h of holes){if(h===b||!h.alive)continue;const dx=h.x-b.x,dy=h.y-b.y,d=Math.hypot(dx,dy)||1;
     if(!(b.starT>0)&&((h.r>b.r*1.15&&d<h.r+230)||(h.starT>0&&d<h.r+420))){fx-=dx/d*(h.r+230-d);fy-=dy/d*(h.r+230-d);}
-    else if(b.r>h.r*1.15&&!(h.starT>0)&&d<340&&!(mode==='easy'&&h===player)){const s=(30+h.r)/(d+40);if(s>bestS){bestS=s;bestT=h;}}}
+    else if(b.r>h.r*1.15&&!(h.starT>0)&&d<340&&!(mode==='easy'&&h.human)){const s=(30+h.r)/(d+40);if(s>bestS){bestS=s;bestT=h;}}}
   if(fx||fy){const m=Math.hypot(fx,fy);b.dx=fx/m;b.dy=fy/m;b.target=null;return;}
   if(STAR&&STAR.age>(mode==='easy'?5:0)){const d=Math.hypot(STAR.x-b.x,STAR.y-b.y);if(d<1300&&Math.random()<(mode==='easy'?.6:.9)){b.target={x:STAR.x,y:STAR.y};return;}}
   if(bestT&&Math.random()<(mode==='easy'?.6:.85)){b.target=bestT;return;}
@@ -3676,7 +3681,7 @@ function deactivate(o){__dbg.deact++;const t=o.body.translation(),q=o.body.rotat
   else{o.pose={x:t.x,y:Math.max(t.y,.5),z:t.z,q:{x:q.x,y:q.y,z:q.z,w:q.w}};}
   setInst(o);}
 const BIG16=()=>.92*lvR(15),BIG21=()=>.92*lvR(20),BIG8=()=>.92*lvR(7),BIG13=()=>.92*lvR(12),BIG5=()=>.92*lvR(4),BIG11=()=>.92*lvR(10),BIG15=()=>.92*lvR(14),BIG20=()=>.92*lvR(19);   // too big for a level-10 / level-14 hole => level 11+ / 15+ item
-function creditEat(o,h){__dbg.eat++;const pv=Math.round(PMUL*(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0)));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
+function creditEat(o,h){__dbg.eat++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(PMUL*(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0)));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
   if(h===player){sfx(o.r);if(!pend.pts)pend.t=.4;pend.pts+=pv;if(o.r>30){buzz(25);shake=Math.min(8,o.r*.07);}}}
 function nearestHole(o){let best=null,bd=1e9;for(const h of holes){if(!h.alive)continue;const d=Math.hypot(h.x-o.x,h.y-o.y)-h.r;if(d<bd){bd=d;best=h;}}return[best,bd];}
 function stepPhysics(dt){
@@ -3762,7 +3767,7 @@ function spawnStar(){for(let t=0;t<40;t++){const p=randRoadPt();if(!p)break;cons
     if(objs.some(o=>!o.gone&&!o.eaten&&o.h>14&&Math.abs(o.x-x)<o.w/2+35&&Math.abs(o.y-y)<o.d/2+35))continue;STAR={x,y,age:0};if(!starMesh)starMesh=makeStarMesh();starMesh.visible=true;
     toast('A SUPER STAR appeared!');return;}
   starNext=5;}
-function grabStar(h){STAR=null;starMesh.visible=false;starNext=rnd(35,60);h.starT=STAR_DUR;
+function grabStar(h){STAR=null;if(starMesh)starMesh.visible=false;if(MP.on&&MP.host)mpSend({t:'sg',id:h.pid});starNext=rnd(35,60);h.starT=STAR_DUR;
   for(let i=0;i<70;i++){const a=Math.random()*TAU,sp=h.r*(.8+Math.random()*1.6);spk(h.x,h.r*.4,h.y,Math.cos(a)*sp,h.r*(.6+Math.random()*1.4),Math.sin(a)*sp,STAR_PAL[i%STAR_PAL.length],clamp(h.r*.3,8,60),.8+Math.random()*.6);}
   if(h===player){toast('SUPER STAR! Gobble anyone!');starPickupSound();buzz(80);starFlash();shake=8;}
   else toast(h.name+' got the SUPER STAR!');}
@@ -3823,7 +3828,8 @@ function holeStarFx(h,dt){const m=h.m,on=h.starT>0&&h.alive;
 
 function starUpdate(dt){
   for(const h of holes)if(h.starT>0){h.starT=Math.max(0,h.starT-dt);if(!h.alive)h.starT=0;}
-  if(!STAR){starNext-=dt;if(starNext<=0)spawnStar();}
+  if(MP.on&&!MP.host){if(STAR)STAR.age+=dt;}
+  else if(!STAR){starNext-=dt;if(starNext<=0)spawnStar();}
   else{STAR.age+=dt;if(STAR.age>STAR_LIFE){STAR=null;starMesh.visible=false;starNext=rnd(30,45);}
     else for(const h of holes)if(h.alive&&Math.hypot(h.x-STAR.x,h.y-STAR.y)<h.r+starSize()*.9){grabStar(h);break;}}
   // visuals
@@ -3847,7 +3853,8 @@ function starIndicator(){let el=$('starInd');if(!el){el=document.createElement('
   el.style.display='block';el.style.transform=`translate(${x}px,${y}px)`;el.firstChild.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;}
 
 function eatHole(a,b){
-  const bonus=Math.max(5,Math.round(b.score*.1));a.score+=bonus;a.chomp=1;grow(a,bonus);
+  const bonus=Math.max(5,Math.round(b.score*.1));a.chomp=1;
+  if(a.net)mpSend({t:'gob',to:a.pid,bonus,name:b.name});else{a.score+=bonus;grow(a,bonus);}
   b.alive=false;b.respawn=2.5;holeDied(b);setLevel(b,b.lvl-1);b.target=null;
   if(a===player){addPopup(b.x,b.y,'Gobbled '+b.name+'! +'+bonus,a.color);sfx(0,'big');buzz(40);shake=12;}
   if(b===player){showMsg('Oh no! '+a.name+' gobbled you!\nBack in a sec…',2.5);sfx(0,'big');buzz(120);}
@@ -3863,9 +3870,12 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
       const ea=Math.min(1,dt*5);o.vx+=((o.tvx||0)-o.vx)*ea;o.vy+=((o.tvy||0)-o.vy)*ea;if(Math.abs(o.vx)+Math.abs(o.vy)<.5&&!o.tvx&&!o.tvy)o.vx=o.vy=0;
       o.x=clamp(o.x+o.vx*dt,o.wb[0]+6,o.wb[2]-6);o.y=clamp(o.y+o.vy*dt,o.wb[1]+6,o.wb[3]-6);}}
   if(state!=='play'){cam.x+=dt*22;cam.y+=dt*10;if(cam.x>W-350)cam.x=350;if(cam.y>W-350)cam.y=350;cam.D=targetD(55);return;}
-  timeLeft-=dt;raceT+=dt;if(winBy==='score'&&holes.some(h=>h.score>=goal)){updateHud();endGame();return;}
-  if(timeLeft<=0){timeLeft=0;updateHud();endGame();return;}
+  timeLeft-=dt;raceT+=dt;
+  if(MP.on&&!MP.host){if(timeLeft<0)timeLeft=0;}
+  else{if(winBy==='score'&&holes.some(h=>h.score>=goal)){updateHud();endGame();return;}
+  if(timeLeft<=0){timeLeft=0;updateHud();endGame();return;}}
   for(const h of holes){
+    if(h.net){netHole(h,dt);continue;}
     if(!h.alive){h.respawn-=dt;if(h.respawn<=0){spawn(h);if(h===player)$('msg').style.display='none';}continue;}
     let dx,dy;
     if(h.bot){h.think-=dt;if(h.think<=0){h.think=rnd(.3,.5);think(h);}
@@ -3885,9 +3895,10 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
   for(const[k,em,txt]of UNL)if(!unlocked.has(k)&&T[k].r<player.rTo*.92){unlocked.add(k);toast(txt);chime();}
   starUpdate(dt);
   for(const a of holes)for(const b of holes){if(a===b||!a.alive||!b.alive||b.starT>0)continue;const sa=a.starT>0;if(!sa&&a.r<=b.r*1.15)continue;
-    if(mode==='easy'&&b===player)continue;
+    if(mode==='easy'&&b.human)continue;if(b.net)continue;
     if(Math.hypot(a.x-b.x,a.y-b.y)<(sa?Math.max(a.r-b.r*.5,a.r*.7+b.r*.3):a.r-b.r*.5))eatHole(a,b);}
   runSpawner(dt);
+  if(MP.on)mpTick(dt);
   // follow the player, but stop at the edge of town so the city always fills the screen
   const Dn=cam.D,hw=Dn*.36*Math.max(.45,Math.min(1.6,camera.aspect)),nearZ=Dn*.33,farZ=Dn*.45;
   const tx=hw*2<W?clamp(player.x,hw,W-hw):W/2,ty=nearZ+farZ<W?clamp(player.y,farZ,W-nearZ):W/2;
@@ -4021,13 +4032,13 @@ $('pmul').oninput=e=>setPmul(+e.target.value);try{setPmul(+localStorage.getItem(
 function showBest(){try{const b=+localStorage.getItem('gobblePhysBest');if(b)$('best').textContent='Best score: '+b;}catch(e){}}
 try{const n=localStorage.getItem('gobbleName');if(n)$('name').value=n;}catch(e){}showBest();
 $('play').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}newGame();};
-$('again').onclick=()=>{initAudio();newGame();};
-$('toMenu').onclick=()=>{$('over').classList.add('hidden');$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
+$('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
+$('toMenu').onclick=()=>{mpLeave();$('over').classList.add('hidden');$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
   for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();};
-function setPause(p){if(state!=='play')return;paused=p;$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
+function setPause(p){if(state!=='play')return;paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
 $('pause').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);
-$('restart').onclick=()=>{paused=false;$('pausem').classList.add('hidden');initAudio();newGame();};
-$('quit').onclick=()=>{resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
+$('restart').onclick=()=>{if(MP.on)return;paused=false;$('pausem').classList.add('hidden');initAudio();newGame();};
+$('quit').onclick=()=>{mpLeave();resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
   $('menu').classList.remove('hidden');state='menu';for(const h of holes)disposeHole(h);holes=[];clearPopups();for(const el of INDS)el.style.display='none';showBest();newTown();};
 addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='play')setPause(!paused);}});
 $('mute').onclick=()=>{muted=!muted;$('mute').innerHTML=muted?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#e2584d" stroke-width="2.4" stroke-linecap="round"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#35546a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';};
@@ -4037,7 +4048,122 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'play') setPause(true);
 });
 
+/* ================= multiplayer: up to 4 phones on the same Wi-Fi =================
+   The host phone runs the clock, the SUPER STAR and the computer players. Every phone moves
+   its own hole, keeps its own score and sends both out 15 times a second. Each phone builds the
+   same city from a shared seed and swallows things locally, so the world matches closely. When
+   one hole gobbles another, the gobbled player's phone decides and tells the gobbler.     */
+const MP={on:false,host:false,net:null,me:null,lobby:[],roster:[],seed:1,sendT:0,table:new Map(),saved:null,starGone:0};
+const MP_DELAY=130,MP_RATE=1/15,MP_MAX=1+MAX_GUESTS;
+const r1=v=>Math.round(v*10)/10;
+function seededTown(seed){const R=Math.random;let a=seed>>>0;
+  Math.random=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
+  try{newTown();}finally{Math.random=R;}}
+function mpSend(m){const n=MP.net;if(!n)return;
+  if(!MP.host){n.toHost(m);return;}
+  if(m.to===undefined)n.all(m);else if(n.conns.has(m.to))n.to(m.to,m);else mpHandle(m,'host');}
+function mpPack(h){return[h.pid,r1(h.x),r1(h.y),h.lvl,h.xp,h.score,h.alive?1:0,r1(h.starT||0)];}
+function mpTick(dt){MP.sendT-=dt;if(MP.sendT>0)return;MP.sendT=MP_RATE;
+  const mine=holes.filter(h=>!h.net).map(mpPack);
+  if(MP.host){for(const e of mine)MP.table.set(e[0],e);
+    MP.net.all({t:'ST',h:[...MP.table.values()],tl:r1(timeLeft),s:STAR?[Math.round(STAR.x),Math.round(STAR.y),r1(STAR.age)]:0});}
+  else MP.net.toHost({t:'st',h:mine});}
+function mpApply(e){const h=holes.find(x=>x.net&&x.pid===e[0]);if(!h)return;const now=performance.now();
+  h.buf.push({t:now,x:e[1],y:e[2],alive:!!e[6]});if(h.buf.length>40)h.buf.shift();h.last=now;
+  if(e[3]!==h.lvl){const up=e[3]>h.lvl;h.lvl=e[3];h.rFrom=h.r;h.rTo=lvR(h.lvl);h.lvT=0;if(up)h.chomp=1;}
+  h.xp=e[4];h.score=e[5];h.starT=e[7];}
+// a hole driven by another phone: show it a moment behind, sliding smoothly between updates
+function netHole(h,dt){const b=h.buf,now=performance.now();
+  if(h.lvT<1){h.lvT=Math.min(1,h.lvT+dt/.45);h.r=h.rFrom+(h.rTo-h.rFrom)*backOut(h.lvT);}
+  h.chomp=Math.max(0,h.chomp-dt*4);
+  if(!b.length||now-h.last>5000){h.alive=false;return;}
+  const tt=now-MP_DELAY;let i=0;while(i<b.length-1&&b[i+1].t<=tt)i++;
+  const A=b[i],B=b[i+1];let x=A.x,y=A.y;
+  if(B&&tt>A.t&&A.alive===B.alive){const k=clamp((tt-A.t)/(B.t-A.t||1),0,1);x=A.x+(B.x-A.x)*k;y=A.y+(B.y-A.y)*k;}
+  if(i>2)b.splice(0,i-1);
+  const sp=(100+(player||h).r*1.6)*dt||1;h.mvx=clamp((x-h.x)/sp,-1,1);h.mvy=clamp((y-h.y)/sp,-1,1);
+  h.x=x;h.y=y;h.alive=A.alive;if(!h.alive)h.starT=0;}
+function mpStar(s){if(performance.now()<MP.starGone)return;
+  if(s&&!STAR){STAR={x:s[0],y:s[1],age:s[2]};if(!starMesh)starMesh=makeStarMesh();starMesh.visible=true;toast('A SUPER STAR appeared!');}
+  else if(!s&&STAR){STAR=null;if(starMesh)starMesh.visible=false;}}
+function mpHandle(m,from){if(!MP.on||!m||typeof m!=='object')return;
+  switch(m.t){
+  case 'hello':if(!MP.host)return;if(state==='play'){MP.net.to(from,{t:'busy'});MP.net.kick(from);return;}mpAddGuest(from,m);break;
+  case 'lobby':if(!MP.host){MP.lobby=m.players;mpRenderLobby();}break;
+  case 'start':if(!MP.host)mpBegin(m);break;
+  case 'st':if(MP.host&&Array.isArray(m.h))for(const e of m.h){if(e[0]!==from)continue;MP.table.set(from,e);if(state==='play')mpApply(e);}break;
+  case 'ST':if(!MP.host&&state==='play'){if(winBy==='time'&&typeof m.tl==='number')timeLeft=m.tl;mpStar(m.s);for(const e of m.h)if(e[0]!==MP.me)mpApply(e);}break;
+  case 'gob':if(MP.host&&MP.net.conns.has(m.to)){MP.net.to(m.to,m);return;}
+    {const h=holes.find(x=>!x.net&&x.pid===m.to),bonus=Math.max(0,Math.min(1e6,+m.bonus||0));
+      if(h&&state==='play'){h.score+=bonus;h.chomp=1;grow(h,bonus);
+        if(h===player){addPopup(player.x,player.y,'Gobbled '+String(m.name).slice(0,12)+'! +'+bonus,player.color);sfx(0,'big');buzz(40);shake=12;}}}break;
+  case 'sg':if(MP.host||state!=='play')return;MP.starGone=performance.now()+1500;
+    if(m.id===MP.me)grabStar(player);else{STAR=null;if(starMesh)starMesh.visible=false;const h=holes.find(x=>x.pid===m.id);if(h)toast(h.name+' got the SUPER STAR!');}break;
+  case 'end':if(MP.host||state!=='play')return;for(const[id,sc]of m.sc){const h=holes.find(x=>x.pid===id);if(h)h.score=sc;}updateHud();endGame();break;
+  case 'full':mpDropped('That game is full. Up to 4 phones can play.');break;
+  case 'busy':mpDropped('That game is in the middle of a round. Try again when it ends.');break;
+  case 'bye':mpDropped('The host left the game.');break;
+  }}
+function mpAddGuest(id,m){if(MP.lobby.some(p=>p.id===id))return;if(MP.lobby.length>=MP_MAX){MP.net.to(id,{t:'full'});MP.net.kick(id);return;}
+  const used=new Set(MP.lobby.map(p=>p.color));let color=COLORS.includes(m.color)&&!used.has(m.color)?m.color:COLORS.find(c=>!used.has(c));
+  const name=String(m.name||'Player').trim().slice(0,12)||'Player';
+  MP.lobby.push({id,name,color});mpLobbyChanged();}
+function mpLobbyChanged(){MP.net.all({t:'lobby',players:MP.lobby});mpRenderLobby();}
+function mpGuestLeft(id){const p=MP.lobby.find(x=>x.id===id);MP.lobby=MP.lobby.filter(x=>x.id!==id);MP.table.delete(id);
+  if(state==='play'){const h=holes.find(x=>x.pid===id);if(h){h.last=0;toast(h.name+' left the game');}}
+  else if(p)mpLobbyChanged();}
+function mpStartRound(){if(!MP.host)return;
+  const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,bot:false}));
+  if($('mpBots').checked){const used=new Set(roster.map(r=>r.color)),pool=BOTS.filter(b=>!used.has(b[1])).sort(()=>Math.random()-.5);
+    for(let i=0;roster.length<6&&i<pool.length;i++)roster.push({id:'bot'+i,name:pool[i][0],color:pool[i][1],bot:true});}
+  const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode,winBy,timeLen,goal,pmul:PMUL,roster};
+  MP.net.all(m);mpBegin(m);}
+function mpBegin(m){if(!MP.saved)MP.saved={cityId,mode,winBy,timeLen,goal,PMUL};
+  cityId=CITIES[m.city]?m.city:'town';city=CITIES[cityId];mode=m.mode==='normal'?'normal':'easy';winBy=m.winBy==='score'?'score':'time';
+  timeLen=+m.timeLen||120;goal=+m.goal||1050;PMUL=+m.pmul||1;MP.seed=m.seed>>>0;MP.roster=m.roster;MP.table.clear();MP.sendT=0;MP.starGone=0;
+  if(!MP.roster.some(r=>r.id===MP.me))return;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  $('mp').classList.add('hidden');$('menu').classList.add('hidden');initAudio();newGame();}
+function mpOverButtons(){const a=$('again'),b=$('toMenu');
+  if(MP.on){a.disabled=!MP.host;a.textContent=MP.host?'NEXT ROUND':'Waiting for host…';b.textContent='Leave game';}
+  else{a.disabled=false;a.textContent='PLAY AGAIN';b.textContent='Change settings';}}
+function mpLeave(){if(!MP.net)return;const n=MP.net;MP.net=null;
+  if(MP.host){n.all({t:'bye'});setTimeout(()=>n.close(),250);}else n.close();
+  MP.on=false;MP.host=false;MP.lobby=[];MP.roster=[];MP.table.clear();
+  if(MP.saved){({cityId,mode,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")newTown();}
+  $('restart').classList.remove('hidden');mpOverButtons();}
+function mpDropped(msg){if(!MP.on)return;mpLeave();
+  if(state!=='menu'){$('over').classList.add('hidden');$('quit').onclick();}
+  mpOpen();mpErr(msg);}
+function mpErr(t){$('mpErr').textContent=t||'';}
+function mpView(v){$('mpHome').classList.toggle('hidden',v!=='home');$('mpRoom').classList.toggle('hidden',v!=='room');}
+function mpOpen(code){mpErr('');mpView(MP.on?'room':'home');if(code)$('mpCode').value=cleanCode(code);$('mp').classList.remove('hidden');}
+function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
+  $('mpList').innerHTML=MP.lobby.map(p=>`<div class="${p.id===MP.me?'me':''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span><span>${p.id==='host'?'host':p.id===MP.me?'you':''}</span></div>`).join('')+
+    Array.from({length:MP_MAX-MP.lobby.length},()=>'<div class="empty"><span>Open spot</span></div>').join('');
+  $('mpHint').textContent=MP.host?'Friends on the same Wi-Fi: open the game, tap Play with friends, and enter this code.':'You\'re in! Waiting for the host to start…';
+  $('mpStart').classList.toggle('hidden',!MP.host);$('mpBotsL').classList.toggle('hidden',!MP.host);$('mpSet').classList.toggle('hidden',!MP.host);}
+function mpWire(n){n.on('msg',mpHandle).on('leave',id=>{if(MP.host)mpGuestLeft(id);}).on('lost',()=>mpDropped('Lost the connection to the host.')).on('error',e=>console.warn('net',e));}
+function mpMe(){return{name:(($('name').value||'Me').trim().slice(0,12)||'Me'),color:myColor};}
+$('mpBtn').onclick=()=>{initAudio();mpOpen();};
+$('mpHost').onclick=async()=>{const b=$('mpHost');b.disabled=true;b.textContent='Making a room…';mpErr('');
+  const n=new Net();mpWire(n);
+  try{await n.host();MP.net=n;MP.on=true;MP.host=true;MP.me='host';MP.lobby=[{id:'host',...mpMe()}];mpRenderLobby();mpView('room');}
+  catch(e){n.close();mpErr('Could not make a room. Check the internet connection and try again.');}
+  b.disabled=false;b.textContent='HOST A GAME';};
+$('mpJoin').onclick=async()=>{const code=cleanCode($('mpCode').value);if(code.length!==4){mpErr('Type the 4-letter code from the host phone.');return;}
+  const b=$('mpJoin');b.disabled=true;b.textContent='…';mpErr('');const n=new Net();mpWire(n);
+  try{const id=await n.join(code);MP.net=n;MP.on=true;MP.host=false;MP.me=id;MP.lobby=[];mpRenderLobby();mpView('room');n.toHost({t:'hello',...mpMe()});}
+  catch(e){n.close();mpErr(e.message||'Could not join.');}
+  b.disabled=false;b.textContent='JOIN';};
+$('mpCode').addEventListener('input',e=>{e.target.value=cleanCode(e.target.value);});
+$('mpCode').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('mpJoin').click();});
+$('mpStart').onclick=()=>{initAudio();mpStartRound();};
+$('mpBack').onclick=()=>{mpLeave();$('mp').classList.add('hidden');};
+addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
+{const j=new URLSearchParams(location.search).get('join');if(j)mpOpen(j);}
+
 newTown();cam.D=targetD(55);
 RAPIER.init().then(()=>{$('play').disabled=false;$('play').textContent='PLAY!';}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});
 requestAnimationFrame(t=>{last=t;frame(t);});
-window.__t={get holes(){return holes},get player(){return player},get objs(){return objs},get q(){return qLevel},renderer,setLevel,lvPts,get spawned(){return spawnedCount},mkx:(...q)=>{const o=mk(...q);return o},rebuild:()=>buildInstances(),gcv,get RG(){return RG},get cam(){return cam},get geo(){return CITYGEO},get lots(){return LOTS},physReset(){physReset()},get active(){return active},get world(){return world},tick(n){for(let i=0;i<n;i++)update(1/60);},getGeo,star:()=>STAR};
+window.__t={get holes(){return holes},get player(){return player},get objs(){return objs},get q(){return qLevel},renderer,setLevel,lvPts,get spawned(){return spawnedCount},mkx:(...q)=>{const o=mk(...q);return o},rebuild:()=>buildInstances(),gcv,get RG(){return RG},get cam(){return cam},get geo(){return CITYGEO},get lots(){return LOTS},physReset(){physReset()},get active(){return active},get world(){return world},tick(n){for(let i=0;i<n;i++)update(1/60);},getGeo,star:()=>STAR,get mp(){return MP},setTime(v){timeLeft=v}};

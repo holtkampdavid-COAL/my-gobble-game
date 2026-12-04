@@ -29,6 +29,7 @@
   #toast.show{opacity:1;transform:translateX(-50%) scale(1)}
   #msg{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);z-index:7;font-weight:900;font-size:28px;color:#fff;
     text-shadow:0 3px 0 #000,0 0 12px #000;text-align:center;pointer-events:none;display:none;white-space:pre-line;width:90vw}
+  #msg.flyover{top:auto;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:20px;width:auto;white-space:nowrap}
   #labels{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
   .ind{position:absolute;left:0;top:0;width:42px;height:42px;margin:-21px 0 0 -21px;will-change:transform;display:none}
   .ind .ar{position:absolute;inset:0}.ind .ar:after{content:'';position:absolute;right:-9px;top:50%;margin-top:-8px;border:8px solid transparent;border-left:11px solid var(--c);filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}

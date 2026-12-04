@@ -112,7 +112,9 @@ export class CanvasView {
     this.canvas.width=width; this.canvas.height=height;
   }
   draw(camera, pitch, terrain, worldSize, outer, objects, holes, colors, star, starRadius) {
-    const ctx=this.ctx, w=this.width, h=this.height;
+    const ctx=this.ctx, h=this.height, w=h*camera.aspect;
+    ctx.save();
+    ctx.scale(this.width/w,1);
     const lens=h/(2*Math.tan(camera.fov*Math.PI/360));
     const sin=Math.sin(pitch), cos=Math.cos(pitch);
     const eye=camera.position;
@@ -212,5 +214,6 @@ export class CanvasView {
       }
       ctx.globalAlpha=1;
     }
+    ctx.restore();
   }
 }

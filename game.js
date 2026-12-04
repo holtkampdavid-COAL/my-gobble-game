@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=4';
+import { CanvasView, paintRoads } from './canvas-view.js?v=5';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=4';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=5';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -859,8 +859,8 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;r
 const scene=new THREE.Scene();
 const SKY=new THREE.Color('#cfe0ea');scene.background=new THREE.Color('#9cc4e4');scene.fog=new THREE.Fog(SKY,1500,4000);
 const camera=new THREE.PerspectiveCamera(38,1,10,9000);
-let CW=0,CH=0;
-function resize(){CW=innerWidth;CH=innerHeight;if(renderer)renderer.setSize(CW,CH);else canvasView.resize(CW,CH);camera.aspect=CW/CH;camera.updateProjectionMatrix();if(typeof PITCH!=='undefined')PITCH=THREE.MathUtils.degToRad(CW/CH>1.15?48:40);}
+let CW=0,CH=0,playPitch=0,PITCH=0;
+function resize(){CW=innerWidth;CH=innerHeight;if(renderer)renderer.setSize(CW,CH);else canvasView.resize(CW,CH);camera.aspect=CW/CH;camera.updateProjectionMatrix();PITCH=playPitch=THREE.MathUtils.degToRad(CW/CH>1.15?48:40);}
 addEventListener('resize',resize);resize();
 
 const hemi=new THREE.HemisphereLight(0xdbe8ff,0x8a8070,.55);scene.add(hemi);
@@ -3306,7 +3306,7 @@ function inputDir(){
 let pend={pts:0,t:0},tilting=new Set();
 let unlocked=new Set(),popups=[],toastT=0,msgT=0,boardT=0,shake=0;
 const cam={x:W/2,y:W/2,D:1200};
-function clearBanners(){msgT=0;toastT=0;$('msg').style.display='none';$('toast').classList.remove('show');}
+function clearBanners(){$('msg').classList.remove('flyover');msgT=0;toastT=0;$('msg').style.display='none';$('toast').classList.remove('show');}
 
 /* ---------- streets as real geometry: crisp curbs, sidewalks and paint at any zoom ---------- */
 let roadMesh=null;
@@ -3496,40 +3496,97 @@ skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
 function newTown(){genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
 function newGame(){
   clearBanners();for(const h of holes)disposeHole(h);clearPopups();pend={pts:0,t:0};tilting.clear();ghosted.clear();for(const g of ghostPool)g.visible=false;
-  if(MP.on)seededTown(MP.seed);else newTown();holes=[];unlocked=new Set();shake=0;
+  if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
   player.human=true;player.pid=MP.on?MP.me:'me';holes.push(player);
   if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;if(!own){h.net=true;h.buf=[];}holes.push(h);}}
   else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,5);
   for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
-  for(const h of holes){spawn(h);holeMeshes(h);if(h.net)h.alive=false;}
+  // Every phone knows the same starting positions, even before its first network update.
+  if(MP.on)withSeed(MP.seed,()=>{for(const r of MP.roster)spawn(holes.find(h=>h.pid===r.id));});
+  else for(const h of holes)spawn(h);
+  for(const h of holes)holeMeshes(h);
   initPhysics();
   UNL=UNLOCKS.filter(u=>objs.some(o=>o.k===u[0]));
   for(const[k]of UNL)if(T[k].r<player.rTo*.92)unlocked.add(k);
   roundLen=winBy==='score'?2400:timeLen;timeLeft=roundLen;raceT=0;state='play';resetStar();introStart();
   ['menu','over'].forEach(i=>$(i).classList.add('hidden'));
   ['topl','timer','board','mute','pause'].forEach(i=>$(i).classList.remove('hidden'));paused=false;$('pausem').classList.add('hidden');
-  qualityClock=-2-INTRO;updateHud();
+  qualityClock=-2-INTRO;updateHud();last=performance.now();
 }
-// where the camera looks to follow the player, stopping at the edge of town
-function camTarget(Dn){const hw=Dn*.36*Math.max(.45,Math.min(1.6,camera.aspect)),nearZ=Dn*.33,farZ=Dn*.45;
-  return[hw*2<W?clamp(player.x,hw,W-hw):W/2,nearZ+farZ<W?clamp(player.y,farZ,W-nearZ):W/2];}
-/* ---- start of a round: 3 seconds looking over the whole city and everyone in it, then a swoop down to you ---- */
-const INTRO=3,INTRO_HOLD=1.3;let introT=0;
-function overviewD(){return W*1.36/Math.min(1,Math.max(.46,camera.aspect));}
-function introStart(){introT=INTRO;cam.x=W/2;cam.y=W*.56;cam.D=overviewD();introMsg();}
-function introMsg(){const e=$('msg');e.textContent=(MP.on?'Find your friends!':'Here\'s the town!')+'\n'+Math.max(1,Math.ceil(introT));e.style.display='block';msgT=0;}
-function introStep(dt){introT=Math.max(0,introT-dt);
-  for(const h of holes){if(h.net)netHole(h,dt);h.chomp=Math.max(0,(h.chomp||0)-dt*4);}
-  const D0=overviewD(),D1=targetD(player.rTo),k=clamp((INTRO-introT-INTRO_HOLD)/(INTRO-INTRO_HOLD),0,1),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-  const drift=Math.sin((INTRO-introT)*1.1)*W*.02;
-  cam.D=D0+(D1-D0)*e;const[tx,ty]=camTarget(cam.D);cam.x=W/2+drift+(tx-W/2-drift)*e;cam.y=W*.56+(ty-W*.56)*e;
+// Ground intersections of the top and bottom screen edges at camera distance 1.
+function groundFootprint(pitch,aspect){
+  const lens=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  const sin=Math.sin(pitch), tilt=lens*Math.cos(pitch);
+  const far=lens/(sin-tilt), near=lens/(sin+tilt);
+  return {far,near,halfWidth:aspect*sin*far,nearHalfWidth:aspect*sin*near};
+}
+function camTarget(D,x,y,foot){
+  const half=D*foot.halfWidth, north=D*foot.far, south=D*foot.near;
+  return [2*half<W?clamp(x,half,W-half):W/2,
+    north+south<W?clamp(y,north,W-south):(W+north-south)/2];
+}
+
+// Build the tour backwards from the player so nearby holes follow one another.
+const INTRO=5, INTRO_HOLD=.45;
+let introT=0, introRoute=[];
+function introStart(){
+  const pending=holes.filter(h=>h!==player);
+  introRoute=[player];
+  while(pending.length){
+    const next=introRoute[0];
+    const distance=h=>Math.hypot(h.x-next.x,h.y-next.y);
+    pending.sort((a,b)=>distance(a)-distance(b));
+    introRoute.unshift(pending.shift());
+  }
+  introT=INTRO;
+  $('msg').classList.add('flyover');
+  introMessage();
+}
+function introMessage(){
+  const el=$('msg'), text='Starts in '+Math.ceil(introT);
+  if(el.textContent!==text)el.textContent=text;
+  el.style.display='block';
+}
+function placeIntroCamera(){
+  const aspect=CW/CH, count=introRoute.length;
+  const progress=clamp((INTRO-introT-INTRO_HOLD)/(INTRO-INTRO_HOLD),0,1)*count;
+  const leg=Math.min(count-1,Math.floor(progress));
+  // Arrive slightly early so each hole is readable before the next glide.
+  const glide=THREE.MathUtils.smoothstep(progress-leg,0,.84);
+  const opening=leg===0?1-glide:0;
+  const landing=leg===count-1?glide:0;
+  const mix=THREE.MathUtils.lerp;
+  const tourPitch=THREE.MathUtils.degToRad(59);
+  const overviewPitch=THREE.MathUtils.degToRad(aspect<1?82:59);
+  PITCH=mix(mix(tourPitch,overviewPitch,opening),playPitch,landing);
+  // Widen the establishing shot on tall phones. Restore the normal lens by the first stop.
+  camera.aspect=mix(aspect,clamp(aspect,.68,1.45),opening);
+  const foot=groundFootprint(PITCH,camera.aspect);
+  const fit=(W-2)/Math.max(2*foot.halfWidth,foot.far+foot.near);
+  const overviewD=fit*.97, followD=targetD(player.rTo);
+  const visitD=Math.max(followD*1.55,W*.25);
+  const from=leg===0?{x:W/2,y:(W+overviewD*(foot.far-foot.near))/2}:introRoute[leg-1];
+  const to=introRoute[leg];
+  const x=mix(from.x,to.x,glide), y=mix(from.y,to.y,glide);
+  // At the near corners the ground trapezoid is narrower. Move closer so the hole stays in shot.
+  const sideRoom=Math.min(x,W-x)/(foot.halfWidth-.84*foot.nearHalfWidth);
+  const travel=Math.hypot(to.x-from.x,to.y-from.y);
+  const lift=4*glide*(1-glide)*travel*.27;
+  cam.D=Math.min(fit,Math.max(1,sideRoom),mix(mix(visitD,overviewD,opening),followD,landing)+lift);
+  [cam.x,cam.y]=camTarget(cam.D,x,y,foot);
+}
+function introStep(dt,elapsed){
+  introT=Math.max(0,introT-elapsed);
+  for(const h of holes)if(h.net&&h.buf.length)netHole(h,dt);
   if(MP.on)mpTick(dt);
-  if(introT>0)introMsg();else{showMsg('GO!',.8);updateHud();}}
-function targetD(r){const base=(212+5.5*r)*(camera.aspect<1?1.08:1.45);return Math.max(base,2.2*r/(.344*Math.min(1,camera.aspect)));}   // mouth (with its lips) stays well inside the screen   // pulls back more gently as you grow
+  if(introT>0)introMessage();
+  else{placeIntroCamera();showMsg('GO!',.8);updateHud();}
+}
+function targetD(r){const aspect=CW/CH,base=(212+5.5*r)*(aspect<1?1.08:1.45);return Math.max(base,2.2*r/(.344*Math.min(1,aspect)));}   // mouth (with its lips) stays well inside the screen
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');toastT=2.2;}
-function showMsg(t,s){const e=$('msg');e.textContent=t;e.style.display='block';msgT=s;}
+function showMsg(t,s){const e=$('msg');e.classList.remove('flyover');e.textContent=t;e.style.display='block';msgT=s;}
 function rank(){return holes.slice().sort((a,b)=>b.score-a.score);}
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
 function endGame(){
@@ -3875,7 +3932,7 @@ function eatHole(a,b){
   if(b===player){showMsg('Oh no! '+a.name+' gobbled you!\nBack in a sec…',2.5);sfx(0,'big');buzz(120);}
 }
 let animT=0;
-function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='play')boatRespawn(dt);
+function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='play')boatRespawn(dt);
   for(const o of objs){if(o.fall||o.body||o.pose)continue;
     if(o.k==='person'&&state==='play'&&personStep(o,dt))continue;
     if((o.walk||o.wb)&&(o.vx||o.vy)){const s=Math.hypot(o.vx,o.vy);o.ph=(o.ph||0)+s*dt*(o.k==='person'?.42:o.k==='duck'?.55:.3);o.fy=(o.fy??o.yaw)+wrapA(Math.atan2(-o.vy,o.vx)-(o.fy??o.yaw))*Math.min(1,dt*9);}
@@ -3885,7 +3942,7 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
       const ea=Math.min(1,dt*5);o.vx+=((o.tvx||0)-o.vx)*ea;o.vy+=((o.tvy||0)-o.vy)*ea;if(Math.abs(o.vx)+Math.abs(o.vy)<.5&&!o.tvx&&!o.tvy)o.vx=o.vy=0;
       o.x=clamp(o.x+o.vx*dt,o.wb[0]+6,o.wb[2]-6);o.y=clamp(o.y+o.vy*dt,o.wb[1]+6,o.wb[3]-6);}}
   if(state!=='play'){cam.x+=dt*22;cam.y+=dt*10;if(cam.x>W-350)cam.x=350;if(cam.y>W-350)cam.y=350;cam.D=targetD(55);return;}
-  if(introT>0){introStep(dt);return;}
+  if(introT>0){introStep(dt,elapsed);return;}
   timeLeft-=dt;raceT+=dt;
   if(MP.on&&!MP.host){if(timeLeft<0)timeLeft=0;}
   else{if(winBy==='score'&&holes.some(h=>h.score>=goal)){updateHud();endGame();return;}
@@ -3916,7 +3973,11 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
   runSpawner(dt);
   if(MP.on)mpTick(dt);
   // follow the player, but stop at the edge of town so the city always fills the screen
-  const[tx,ty]=camTarget(cam.D);
+  const foot=groundFootprint(playPitch,CW/CH);
+  let [tx,ty]=camTarget(cam.D,player.x,player.y,foot);
+  // Keep the player visible as the follow camera eases back to its usual zoom at a corner.
+  const sideRoom=.84*foot.nearHalfWidth*cam.D;
+  tx=clamp(tx,player.x-sideRoom,player.x+sideRoom);
   cam.x+=(tx-cam.x)*Math.min(1,dt*3.5);cam.y+=(ty-cam.y)*Math.min(1,dt*3.5);
   cam.D+=(targetD(player.rTo)-cam.D)*Math.min(1,dt*2.2);
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('show');}
@@ -3925,12 +3986,13 @@ function update(dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if(state==='p
 }
 
 /* ================= render sync ================= */
-var PITCH=THREE.MathUtils.degToRad(innerWidth/innerHeight>1.15?48:40);
 const _p=new THREE.Vector3();
 let shadowHalf=0;
 const INDS=[];
 function toScreen(x,y,z){_p.set(x,y,z).project(camera);return _p.z>1?null:[(_p.x+1)/2*CW,(1-_p.y)/2*CH];}
 function syncScene(now,dt){
+  if(state==='play'&&introT>0)placeIntroCamera();
+  else{PITCH=playPitch;camera.aspect=CW/CH;}
   for(const o of objs){if(o.spawnT<1)o.spawnT=Math.min(1,o.spawnT+dt*2.2);if(o.body||o.fall||o.moving||o.spawnT<1||(o.wb&&(o.vx||o.vy))||o.walk||o.panic>0)setInst(o);}
   updateGhosts(dt);
   for(const im of dirty)im.instanceMatrix.needsUpdate=true;dirty.clear();
@@ -3947,7 +4009,7 @@ function syncScene(now,dt){
   const texel=2*shadowHalf/sun.shadow.mapSize.x,scx=Math.round(cx/texel)*texel;
   const tz=Math.round((cz-D*.3)/texel)*texel;sun.target.position.set(scx,0,tz);sun.position.set(scx+SUN_DIR.x*1400,SUN_DIR.y*1400,tz+SUN_DIR.z*1400);
   // arrows at the screen edge pointing to opponents you can't see
-  let ii=0;if(state==='play'&&player)for(const h of holes){if(h===player||!h.alive)continue;const s0=toScreen(h.x,0,h.y);
+  let ii=0;if(state==='play'&&introT<=0&&player)for(const h of holes){if(h===player||!h.alive)continue;const s0=toScreen(h.x,0,h.y);
     if(s0&&s0[0]>-10&&s0[0]<CW+10&&s0[1]>40&&s0[1]<CH+10)continue;
     let el=INDS[ii];if(!el){el=document.createElement('div');el.className='ind';el.innerHTML='<div class="ar"></div><div class="bd"><small>Lv</small><b></b></div>';$('labels').appendChild(el);INDS[ii]=el;}ii++;
     const dx=h.x-player.x,dy=(h.y-player.y)*.8,L=Math.hypot(dx,dy)||1,hx=CW/2-28,hy=CH/2-58,k=Math.min(hx/Math.abs(dx/L||1e-6),hy/Math.abs(dy/L||1e-6)),x=CW/2+dx/L*k,y=CH/2+8+dy/L*k;
@@ -4013,8 +4075,8 @@ function watchQuality(dt){if(window.__noAuto||state!=='play'||qLevel===0)return;
 /* ================= main loop ================= */
 let last=performance.now(),paused=false;
 function frame(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(!paused)update(dt);syncScene(now,paused?0:dt);if(window.__co){const c=window.__co;camera.position.set(c[0],c[1],c[2]);camera.near=1;camera.updateProjectionMatrix();camera.lookAt(c[3],c[4],c[5]);scene.fog.near=5000;scene.fog.far=9000;}if (renderer) {
+  const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.05,elapsed);last=Math.max(now,last);
+  if(!paused)update(dt,elapsed);syncScene(now,paused?0:dt);if(window.__co){const c=window.__co;camera.position.set(c[0],c[1],c[2]);camera.near=1;camera.updateProjectionMatrix();camera.lookAt(c[3],c[4],c[5]);scene.fog.near=5000;scene.fog.far=9000;}if (renderer) {
     renderer.render(scene,camera);
     if (!paused) watchQuality(dt);
   } else {
@@ -4050,7 +4112,7 @@ $('play').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
 $('toMenu').onclick=()=>{mpLeave();$('over').classList.add('hidden');$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
   for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();};
-function setPause(p){if(state!=='play')return;paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
+function setPause(p){if(state!=='play')return;if(paused&&!p)last=performance.now();paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
 $('pause').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);
 $('restart').onclick=()=>{if(MP.on)return;paused=false;$('pausem').classList.add('hidden');initAudio();newGame();};
 $('quit').onclick=()=>{mpLeave();resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
@@ -4071,9 +4133,9 @@ document.addEventListener('visibilitychange', () => {
 const MP={on:false,host:false,net:null,me:null,lobby:[],roster:[],seed:1,sendT:0,table:new Map(),saved:null,starGone:0};
 const MP_DELAY=130,MP_RATE=1/15,MP_MAX=1+MAX_GUESTS;
 const r1=v=>Math.round(v*10)/10;
-function seededTown(seed){const R=Math.random;let a=seed>>>0;
+function withSeed(seed,build){const R=Math.random;let a=seed>>>0;
   Math.random=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
-  try{newTown();}finally{Math.random=R;}}
+  try{build();}finally{Math.random=R;}}
 function mpSend(m){const n=MP.net;if(!n)return;
   if(!MP.host){n.toHost(m);return;}
   if(m.to===undefined)n.all(m);else if(n.conns.has(m.to))n.to(m.to,m);else mpHandle(m,'host');}
@@ -4180,5 +4242,5 @@ addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
 
 newTown();cam.D=targetD(55);
 RAPIER.init().then(()=>{$('play').disabled=false;$('play').textContent='PLAY!';}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});
-requestAnimationFrame(t=>{last=t;frame(t);});
+requestAnimationFrame(frame);
 window.__t={get holes(){return holes},get player(){return player},get objs(){return objs},get q(){return qLevel},renderer,setLevel,lvPts,get spawned(){return spawnedCount},mkx:(...q)=>{const o=mk(...q);return o},rebuild:()=>buildInstances(),gcv,get RG(){return RG},get cam(){return cam},get geo(){return CITYGEO},get lots(){return LOTS},physReset(){physReset()},get active(){return active},get world(){return world},tick(n){for(let i=0;i<n;i++)update(1/60);},getGeo,star:()=>STAR,get mp(){return MP},setTime(v){timeLeft=v}};

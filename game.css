@@ -269,3 +269,44 @@
 @keyframes fwflash{0%{background:rgba(255,255,255,.9)}12%{background:rgba(255,210,63,.55)}28%{background:rgba(255,90,106,.45)}44%{background:rgba(95,200,255,.4)}62%{background:rgba(255,159,243,.3)}100%{background:rgba(255,255,255,0)}}
 #fw i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;opacity:0;animation:fwspark 1.3s cubic-bezier(.15,.7,.3,1) both}
 @keyframes fwspark{0%{opacity:1;transform:translate(0,0) scale(1.4)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 60px)) scale(.4)}}
+
+/* ---------- rewards: coins, skins, trails, daily challenges, stickers, city stars ---------- */
+.coin{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffd23f 45%,#e09a00);border:2px solid #a86b00;vertical-align:-3px;margin-right:5px}
+#menu .xrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px auto 2px;max-width:380px}
+.coins{display:inline-flex;align-items:center;background:#fff;border:3px solid #1d2450;border-radius:14px;padding:4px 10px;font-weight:900;font-size:16px;color:#1d2450;box-shadow:0 3px 0 #1d2450}
+#menu .xbtn{position:relative;border:3px solid #1d2450;border-radius:14px;background:#fff;color:#1d2450;font:inherit;font-weight:900;font-size:15px;padding:6px 12px;box-shadow:0 3px 0 #1d2450;cursor:pointer;touch-action:manipulation}
+#menu .xbtn:active{transform:translateY(3px);box-shadow:none}
+.xdot{position:absolute;top:-6px;right:-6px;width:14px;height:14px;border-radius:50%;background:#ff5a6a;border:2px solid #fff}
+#extras .xcard{max-width:520px;width:calc(100% - 20px);max-height:calc(100% - 30px);overflow:auto;text-align:left}
+.xhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.xhead .opt{width:auto;padding:6px 14px}
+.xtabs{display:flex;gap:4px;background:#e9e4d6;border:3px solid #1d2450;border-radius:16px;padding:4px;margin-bottom:12px}
+.xtabs button{flex:1;border:0;background:transparent;border-radius:11px;padding:8px 2px;font:inherit;font-weight:900;font-size:14px;color:#4a5170;cursor:pointer}
+.xtabs button.on{background:#fff;color:#1d2450;box-shadow:0 3px 0 #1d2450;outline:3px solid #1d2450;outline-offset:-3px}
+.xgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.xitem{border:3px solid #1d2450;border-radius:14px;background:#fff;padding:8px 4px;text-align:center;font-weight:900;font-size:13px;color:#1d2450;display:flex;flex-direction:column;align-items:center;gap:5px}
+.xitem.on{background:#fff4c2}
+.xitem .pv{width:64px;height:64px;border-radius:50%;background-size:auto 100%;background-repeat:repeat-x;position:relative;box-shadow:0 2px 0 #1d2450}
+.xitem .pv:after{content:'';position:absolute;inset:11px;border-radius:50%;background:radial-gradient(circle,#2a0710 55%,#5a0a22)}
+.xitem .tv{width:64px;height:64px;border-radius:50%;background:#2a3050;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;padding:12px;box-sizing:border-box}
+.xitem .tv i{width:9px;height:9px;border-radius:50%}
+.xitem button{width:100%;border:0;border-radius:10px;padding:6px 2px;font:inherit;font-weight:900;font-size:13px;cursor:pointer;background:#22c46e;color:#fff}
+.xitem button:disabled{background:#c9c6bd;color:#6a6f86;cursor:default}
+.xitem button.use{background:#3a86ff}
+.xitem small{font-weight:800;color:#7a7f92;font-size:11px}
+.dch{border:3px solid #1d2450;border-radius:14px;background:#fff;padding:10px 12px;margin-bottom:8px;font-weight:900;color:#1d2450}
+.dch.done{background:#dff7e7}
+.dch .bar{height:12px;border-radius:8px;background:#e9e4d6;border:2px solid #1d2450;margin-top:6px;overflow:hidden}
+.dch .bar i{display:block;height:100%;background:linear-gradient(90deg,#5ff0a0,#22c46e)}
+.dch small{float:right;color:#a86b00}
+.xnote{font-weight:800;color:#4a5170;font-size:14px;margin:4px 2px 10px}
+.stk{border:3px dashed #b9b4a6;border-radius:14px;padding:10px 4px;text-align:center;font-weight:900;font-size:12px;color:#9a9fb0;background:#f6f3ea;min-height:58px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.stk.got{border:3px solid #1d2450;background:linear-gradient(160deg,#fff4c2,#ffd23f);color:#1d2450;box-shadow:0 3px 0 #1d2450;transform:rotate(-2deg)}
+.stk.got:nth-child(2n){transform:rotate(2deg)}
+.stk b{font-size:20px}
+#rewardsBox{margin:10px 0 4px;text-align:center}
+#rewardsBox .rwstars{font-size:34px;color:#ffb800;letter-spacing:4px;line-height:1;text-shadow:0 2px 0 #1d2450}
+#rewardsBox .rwcoins{font-weight:900;font-size:18px;color:#1d2450;margin-top:4px}
+#rewardsBox .rwcoins small{font-weight:800;font-size:13px;color:#7a7f92}
+#rewardsBox .rwnews{font-weight:800;font-size:13px;color:#22874a;margin-top:3px}
+#menu .mapc .st{position:absolute;left:6px;top:6px;z-index:2;font-style:normal;font-size:15px;color:#ffb800;background:rgba(29,36,80,.82);border-radius:9px;padding:0 6px;letter-spacing:1px}

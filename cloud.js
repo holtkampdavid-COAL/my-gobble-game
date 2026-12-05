@@ -42,6 +42,11 @@ export const Cloud = {
   async leaders() { return call('GET', 'leaders'); },
   async refresh(profile) { const p = await call('POST', 'hello', { profile }); this.player = p; return p; },
   async setName(name) { const p = await call('POST', 'name', { name }); this.player = Object.assign(this.player || {}, p); return p; },
+  // multiplayer lobby
+  async mmJoin(name, color) { return call('POST', 'mm/join', { name, color }); },
+  async mmPoll(lobby, extra) { return call('POST', 'mm/poll', Object.assign({ lobby }, extra || {})); },
+  async mmLeave() { try { await call('POST', 'mm/leave', {}); } catch (e) {} },
+  async mmStatus() { return call('GET', 'mm/status'); },
   async claim(name, pin) { const p = await call('POST', 'claim', { name, pin }); this.player = Object.assign(this.player || {}, p); return p; },
   async restore(name, pin, profile) { const p = await call('POST', 'restore', { name, pin, profile }); keep(p.token); this.player = p; return p.profile; },
 };

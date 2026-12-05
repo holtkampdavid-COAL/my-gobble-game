@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=22;
+window.APP_V=23;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=22">
+<link rel="stylesheet" href="./game.css?v=23">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -50,6 +50,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
         <img src="img/logo.webp" alt="" draggable="false">
       </h1>
       <div class="tag">Swallow the city. Get huge. Be the biggest hole!</div>
+      <button class="qmbanner hidden" id="qmBanner"><i class="live"></i><span id="qmBannerT">Players want to play!</span><b>JOIN</b></button>
       <button class="go" id="play" disabled>Loading…</button>
       <button class="friends" id="mpBtn">Play with friends</button>
       <div class="xrow">
@@ -134,6 +135,19 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
+<div id="qm" class="overlay hidden">
+  <div class="card">
+    <div class="big">Multiplayer</div>
+    <p class="sub" id="qmStatus">Finding players…</p>
+    <div class="mplist" id="qmList"></div>
+    <button class="go" id="qmGo">START NOW</button>
+    <p class="sub qmnote" id="qmNote">Open spots are filled with computer players.</p>
+    <p class="mperr" id="qmErr" role="alert"></p>
+    <button class="opt" id="qmFriend" style="margin-top:8px;width:100%">Play with a friend using a code</button>
+    <button class="opt" id="qmBack" style="margin-top:8px;width:100%">Leave</button>
+  </div>
+</div>
+
 <div id="extras" class="overlay hidden">
   <div class="card xcard">
     <div class="xhead"><div class="coins"><span class="coin"></span><b id="coinN2">0</b></div><button class="opt" id="xClose">Close</button></div>
@@ -154,7 +168,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=22"></script>
-<script type="module" src="./game.js?v=22"></script>
+<script src="./vendor/peerjs.min.js?v=23"></script>
+<script type="module" src="./game.js?v=23"></script>
 </body>
 </html>

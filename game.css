@@ -340,3 +340,17 @@ body:not(.cloud) #menu .namemsg{display:none}
 #menu #name.shake{animation:nshake .4s}@keyframes nshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu .xbtn.xlead{background:#ffd23f}
+/* multiplayer lobby */
+#qm{z-index:12}
+#qm .qmnote{font-size:13px;margin:6px 0 0}
+#qmList div.empty{animation:qmpulse 1.4s ease-in-out infinite}
+@keyframes qmpulse{50%{opacity:.45}}
+#qmStatus{font-weight:900;font-size:18px;color:#1d2450}
+#menu .qmbanner{display:flex;align-items:center;gap:10px;margin:12px auto 0;width:min(100%,340px);border:3px solid #1d2450;border-radius:18px;background:#2ecc71;color:#fff;
+  font:inherit;font-weight:900;font-size:16px;padding:10px 14px;box-shadow:0 4px 0 #1d2450;cursor:pointer;text-align:left;animation:qmbob 1.6s ease-in-out infinite}
+#menu .qmbanner span{flex:1;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+#menu .qmbanner b{background:#fff;color:#1d2450;border-radius:10px;padding:5px 10px;font-size:15px}
+#menu .qmbanner .live{width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,.8);animation:qmlive 1.2s infinite}
+#menu .qmbanner.hidden{display:none}
+@keyframes qmlive{70%{box-shadow:0 0 0 10px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+@keyframes qmbob{50%{transform:translateY(-3px)}}

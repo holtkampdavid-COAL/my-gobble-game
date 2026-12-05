@@ -11,12 +11,12 @@
 <script>
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=10;
+window.APP_V=11;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=10">
+<link rel="stylesheet" href="./game.css?v=11">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -80,6 +80,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <div class="deck step" id="step3">
       <div class="stephead"><button class="back" id="back3" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><span class="stepn">Step 3 of 3</span></div>
       <h2 class="stitle">Pick a city to play in</h2>
+      <p class="unl" id="unlHint"></p>
       <div class="maps" id="maps">
         <button class="opt mapc" data-v="town"><img src="img/town.webp" alt="" draggable="false"><span>Gobble Town</span></button>
         <button class="opt mapc" data-v="chicago"><img src="img/chicago.webp" alt="" draggable="false"><span>Chicago</span></button>
@@ -123,12 +124,13 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <div id="place" class="big"></div>
     <p class="sub" id="overSub"></p>
     <div id="results"></div>
+    <button class="go hidden" id="nextCity">NEXT CITY</button>
     <button class="go" id="again">PLAY AGAIN</button>
     <button class="opt" id="toMenu" style="margin-top:10px;width:100%">Change settings</button>
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=10"></script>
-<script type="module" src="./game.js?v=10"></script>
+<script src="./vendor/peerjs.min.js?v=11"></script>
+<script type="module" src="./game.js?v=11"></script>
 </body>
 </html>

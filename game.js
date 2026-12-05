@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=10';
+import { CanvasView, paintRoads } from './canvas-view.js?v=11';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=10';
-import qrcode from './vendor/qrcode.mjs?v=10';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=11';
+import qrcode from './vendor/qrcode.mjs?v=11';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -93,6 +93,14 @@ const CITIES={
   tokyo:{name:'Tokyo',emoji:'',plan:()=>PLANS.tokyo(),left:true,sakura:true,extra:['vending'],cars:['car','car','car','taxi','car','garbage','fire'],bus:'bus'},
 };
 let cityId='town';try{cityId=localStorage.getItem('gobbleMap')||'town';}catch(e){}if(!CITIES[cityId])cityId='town';
+// City progress: single player starts in Gobble Town and finishing 1st in a city unlocks the next one.
+// Beaten cities are saved on this phone. Single player can pick any beaten city plus the next one to win;
+// Play with friends can pick Gobble Town and any beaten city.
+const CITY_ORDER=['town','chicago','newyork','dc','london','tokyo'];
+let beaten=new Set();try{beaten=new Set(JSON.parse(localStorage.getItem('gobbleBeat')||'[]').filter(c=>CITIES[c]));}catch(e){}
+function cityOpen(id,friends){const i=CITY_ORDER.indexOf(id);if(i<=0||beaten.has(id))return true;return !friends&&beaten.has(CITY_ORDER[i-1]);}
+function beatCity(id){if(beaten.has(id))return null;beaten.add(id);try{localStorage.setItem('gobbleBeat',JSON.stringify([...beaten]));}catch(e){}
+  const nx=CITY_ORDER[CITY_ORDER.indexOf(id)+1];return nx&&!beaten.has(nx)?nx:null;}
 let city=CITIES[cityId];
 let objs=[],blocks=[];
 function mk(k,x,y,o){if(k==='tree'&&city.sakura&&Math.random()<.55)k='sakura';const t=T[k];
@@ -3608,6 +3616,12 @@ function endGame(){
   let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best)localStorage.setItem('gobblePhysBest',player.score);}catch(e){}
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
+  // single player: winning a city unlocks the next one
+  let unl=null;const nb=$('nextCity');nb.classList.add('hidden');
+  if(!MP.on&&pos===1){unl=beatCity(cityId);const nx=CITY_ORDER[CITY_ORDER.indexOf(cityId)+1];
+    if(unl)$('overSub').textContent=CITIES[unl].name+' is unlocked!';
+    if(nx){nb.textContent='NEXT CITY: '+CITIES[nx].name.toUpperCase();nb.dataset.v=nx;nb.classList.remove('hidden');}}
+  else if(!MP.on&&!beaten.has(cityId))$('overSub').textContent+=' · Finish 1st to unlock the next city';
   $('results').innerHTML=rk.map((h,i)=>`<div class="${h===player?'me':''}"><span>${i+1}. <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h.color}"></span> ${esc(h.name)}</span><span>${h.score}</span></div>`).join('');
   mpOverButtons();$('over').classList.remove('hidden');['topl','timer','board','pause'].forEach(i=>$(i).classList.add('hidden'));
   for(const h of holes)if(h.m)h.m.el.style.display='none';
@@ -4099,7 +4113,23 @@ const setHC=c=>{$('menu').style.setProperty('--hc',c);const i=Math.max(0,COLORS.
 const FUN_NAMES=['Chompy','Munchy','Gulpy','Nom Nom','Biggie','Slurpy','Crumbs','Snacky','Zoomer','Gobbles','Burpy','Tummy','Chewy','Mega Mouth','Hungry Hank','Dizzy'];
 $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.length)];$('name').value=n.length<9&&Math.random()<.4?n+' '+(2+Math.floor(Math.random()*98)):n;};
 optGroup('modes',v=>mode=v);
-optGroup('maps',v=>{cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}newTown();});
+function pickCity(v){if(cityId===v)return;cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}newTown();}
+// show every city, grey out the ones not won yet, and keep the pick on an open city
+const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#ffd23f" stroke="#1d2450" stroke-width="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#1d2450" stroke-width="2.4"/></svg>';
+const shortName=id=>id==='dc'?'DC':CITIES[id].name;
+function refreshMaps(){const fr=menuFriends;let firstOpen=null,lastOpen='town';
+  $('maps').querySelectorAll('.mapc').forEach(b=>{const v=b.dataset.v,open=cityOpen(v,fr),i=CITY_ORDER.indexOf(v);
+    b.classList.toggle('locked',!open);b.classList.toggle('won',beaten.has(v));b.setAttribute('aria-disabled',open?'false':'true');
+    let lk=b.querySelector('.lk');if(!open){if(!lk){lk=document.createElement('i');lk.className='lk';b.appendChild(lk);}
+      lk.innerHTML=LOCK_SVG+'<em>'+(fr?'Win it solo first':'Win '+shortName(CITY_ORDER[i-1])+' first')+'</em>';}else if(lk)lk.remove();
+    if(open){if(!firstOpen)firstOpen=v;lastOpen=v;}});
+  if(!cityOpen(cityId,fr))pickCity(lastOpen);
+  $('maps').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));
+  const n=CITY_ORDER.filter(c=>beaten.has(c)).length;
+  $('unlHint').textContent=fr?'Cities you have won by yourself are open here.':n>=CITY_ORDER.length?'You beat every city! Pick any one.':'Finish 1st to unlock the next city · '+n+' of '+CITY_ORDER.length+' won';}
+$('maps').querySelectorAll('.mapc').forEach(b=>b.onclick=()=>{if(!b.classList.contains('locked')){pickCity(b.dataset.v);refreshMaps();return;}
+  const i=CITY_ORDER.indexOf(b.dataset.v);b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+  $('unlHint').textContent=menuFriends?'Win '+CITIES[b.dataset.v].name+' in single player to play it with friends.':'Finish 1st in '+CITIES[CITY_ORDER[i-1]].name+' to unlock '+CITIES[b.dataset.v].name+'.';});
 $('maps').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));function updLen(){const sc=winBy==='score';$('goals').style.display=sc?'':'none';$('lens').style.display=sc?'none':'';$('lensLbl').textContent=sc?'Race to level':'Round length';
   if(sc){const L=+$('goalR').value;goal=lvPts(L);$('lenV').textContent='Lv '+L+' · '+goal.toLocaleString()+' pts';}else{const m=+$('lenR').value;roundLen=timeLen=m*60;$('lenV').textContent=m+' min';}
   try{localStorage.setItem('gobbleLen',$('lenR').value);localStorage.setItem('gobbleGoal',$('goalR').value);}catch(e){}}
@@ -4114,7 +4144,7 @@ try{const n=localStorage.getItem('gobbleName');if(n)$('name').value=n;}catch(e){
 // The start screen is three steps: 1 Play / Play with friends, 2 name + type of game, 3 city, then OK starts the game
 // (or, for friends, opens the host/join screen).
 let menuFriends=false,physReady=false;
-function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;
+function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;if(+n===3)refreshMaps();
   $('go3').disabled=!physReady&&!menuFriends;$('go3').textContent=menuFriends?'OK!':physReady?'OK!':'Loading…';}
 $('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
 $('mpBtn').onclick=()=>{initAudio();menuFriends=true;menuStep(2);};
@@ -4122,6 +4152,7 @@ $('back2').onclick=()=>menuStep(1);
 $('next2').onclick=()=>{try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}menuStep(3);};
 $('back3').onclick=()=>menuStep(2);
 $('go3').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
+$('nextCity').onclick=()=>{initAudio();pickCity($('nextCity').dataset.v);newGame();};
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
 $('toMenu').onclick=()=>{mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
   for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();};

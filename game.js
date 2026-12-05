@@ -1,8 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=13';
+import { CanvasView, paintRoads } from './canvas-view.js?v=15';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=13';
-import qrcode from './vendor/qrcode.mjs?v=13';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=15';
+import qrcode from './vendor/qrcode.mjs?v=15';
+import { GEO } from './city-geo.js?v=15';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -294,9 +295,10 @@ function buildGraph(S){
   S.forEach((s,i)=>{s.ts=[0,1];for(const k of cells(s)){let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(i);}});
   const near=(x,y)=>grid.get(Math.floor(x/CS)*4096+Math.floor(y/CS))||[];
   // dangling ends snap onto a road that's just short of them (T-junctions)
-  for(const s of S)for(const end of[0,1]){const px=end?s.x2:s.x1,py=end?s.y2:s.y1;let joined=false,best=14,bx=0,by=0;
+  for(const s of S)for(const end of[0,1]){const px=end?s.x2:s.x1,py=end?s.y2:s.y1;let joined=false,best=s.bl&&!s.bridge?150:14,bx=0,by=0;   // a bridge's landing reaches further for a street
     let ed=CITYGEO?28:0,ex=0,ey=0;
-    for(const i of near(px,py)){const o=S[i];if(o===s)continue;
+    const cand=best>14?[...new Set([-1,0,1].flatMap(i=>[-1,0,1].flatMap(j=>near(px+i*CS,py+j*CS))))]:near(px,py);
+    for(const i of cand){const o=S[i];if(o===s)continue;
       if(Math.hypot(o.x1-px,o.y1-py)<2||Math.hypot(o.x2-px,o.y2-py)<2){joined=true;break;}
       for(const[qx,qy]of[[o.x1,o.y1],[o.x2,o.y2]]){const d=Math.hypot(qx-px,qy-py);if(d<ed){ed=d;ex=qx;ey=qy;}}
       const q=projSeg(px,py,o.x1,o.y1,o.x2,o.y2),sc=q.d-Math.max(0,(o.w||0)/2+SW+20-14);if(sc<best){best=sc;bx=q.x;by=q.y;}}
@@ -322,9 +324,10 @@ function buildGraph(S){
   link();
   if(CITYGEO)for(let pass=0;pass<24;pass++){let cut=false;
     edges=edges.filter(E=>{if(!E.bridge)return true;const A=nodes[E.a],B=nodes[E.b];
-      if(A.e.length<2||B.e.length<2){cut=true;return false;}
+      const wetEnd=N=>{if(N.e.length>=2)return false;for(let i=0;i<8;i++){const a=i/8*TAU;if(isLand(N.x+Math.cos(a)*14,N.y+Math.sin(a)*14))return false;}return true;};
+      if(wetEnd(A)||wetEnd(B)){cut=true;return false;}
       const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,o=E.w/2+18;
-      if(E.len>12){let rv=null,bd=170;for(const R of(CITYGEO.rivers||[]))for(let i=0;i<R.pts.length-1;i++){const q=projSeg(mx,my,R.pts[i][0],R.pts[i][1],R.pts[i+1][0],R.pts[i+1][1]);
+      if(E.len>12){let rv=null,bd=170;for(const R of(CITYGEO.rivers||[]).concat(CITYGEO.flow||[]))for(let i=0;i<R.pts.length-1;i++){const q=projSeg(mx,my,R.pts[i][0],R.pts[i][1],R.pts[i+1][0],R.pts[i+1][1]);
           if(q.d<bd){bd=q.d;const dx=R.pts[i+1][0]-R.pts[i][0],dy=R.pts[i+1][1]-R.pts[i][1],l=Math.hypot(dx,dy)||1;rv=[dx/l,dy/l];}}
         if(rv){if(Math.abs(rv[0]*E.ux+rv[1]*E.uy)>.8){cut=true;return false;}}   // runs along the river rather than across it
         else if(isLand(mx-E.uy*o,my+E.ux*o)!==isLand(mx+E.uy*o,my-E.ux*o)){cut=true;return false;}}
@@ -438,7 +441,7 @@ const isLand=(x,y)=>(maskAt(x,y)&3)===1, isPark=(x,y)=>maskAt(x,y)===5;
 function dedupeSegs(S){S=S.slice().sort((a,b)=>b.w-a.w);const CS=100,grid=new Map(),out=[];
   const near=(x,y)=>{const r=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=grid.get((Math.floor(x/CS)+i)*4096+Math.floor(y/CS)+j);if(l)r.push(...l);}return r;};
   const add=s=>{const L=Math.hypot(s.x2-s.x1,s.y2-s.y1);for(let t=0;t<=L;t+=CS/2){const f=Math.min(1,t/L),k=Math.floor((s.x1+(s.x2-s.x1)*f)/CS)*4096+Math.floor((s.y1+(s.y2-s.y1)*f)/CS);let l=grid.get(k);if(!l)grid.set(k,l=[]);if(!l.includes(s))l.push(s);}out.push(s);};
-  for(const s of S){if(s.bridge){add(s);continue;}const L=Math.hypot(s.x2-s.x1,s.y2-s.y1),ux=(s.x2-s.x1)/L,uy=(s.y2-s.y1)/L,n=Math.max(2,Math.ceil(L/6));let run=null;
+  for(const s of S){if(s.bridge||s.bl){add(s);continue;}const L=Math.hypot(s.x2-s.x1,s.y2-s.y1),ux=(s.x2-s.x1)/L,uy=(s.y2-s.y1)/L,n=Math.max(2,Math.ceil(L/6));let run=null;
     const push=()=>{if(run&&(run.b-run.a)*L>=14)add({...s,x1:s.x1+(s.x2-s.x1)*run.a,y1:s.y1+(s.y2-s.y1)*run.a,x2:s.x1+(s.x2-s.x1)*run.b,y2:s.y1+(s.y2-s.y1)*run.b});run=null;};
     for(let k=0;k<=n;k++){const t=k/n,x=s.x1+(s.x2-s.x1)*t,y=s.y1+(s.y2-s.y1)*t;let bad=false;
       for(const o of near(x,y)){if(o.sid===s.sid)continue;const ol=Math.hypot(o.x2-o.x1,o.y2-o.y1),d=Math.abs((o.x2-o.x1)*ux+(o.y2-o.y1)*uy)/ol;if(d<.88)continue;
@@ -448,7 +451,7 @@ function dedupeSegs(S){S=S.slice().sort((a,b)=>b.w-a.w);const CS=100,grid=new Ma
   return out;}
 function clipSegs(G){const out=[];
   for(const s of G.segs){const L=Math.hypot(s.x2-s.x1,s.y2-s.y1);if(L<1)continue;const n=Math.max(2,Math.ceil(L/6));let run=null;
-    const push=()=>{if(run&&run.wet&&!s.bridge&&(run.b-run.a)*L>(G.maxWet||140))run=null;if(run&&(run.b-run.a)*L>=(run.c?1:14))out.push({x1:s.x1+(s.x2-s.x1)*run.a,y1:s.y1+(s.y2-s.y1)*run.a,x2:s.x1+(s.x2-s.x1)*run.b,y2:s.y1+(s.y2-s.y1)*run.b,w:s.w,blvd:s.blvd,bridge:run.wet,sid:s.sid});run=null;};
+    const push=()=>{if(run&&run.wet&&!s.bridge&&(run.b-run.a)*L>(G.maxWet||140))run=null;if(run&&(run.b-run.a)*L>=(run.c?1:14))out.push({x1:s.x1+(s.x2-s.x1)*run.a,y1:s.y1+(s.y2-s.y1)*run.a,x2:s.x1+(s.x2-s.x1)*run.b,y2:s.y1+(s.y2-s.y1)*run.b,w:s.w,blvd:s.blvd,bridge:run.wet,bl:!!s.bridge,sid:s.sid});run=null;};
     for(let k=0;k<=n;k++){const t=k/n,x=s.x1+(s.x2-s.x1)*t,y=s.y1+(s.y2-s.y1)*t;
       let ok=x>-1&&y>-1&&x<W+1&&y<W+1,wet=false;
       if(ok&&s.clip&&!s.clip(x,y))ok=false;
@@ -680,13 +683,15 @@ const PW=2880,SC=W/PW;
 const scPts=P=>{for(const p of P){p[0]*=SC;p[1]*=SC;}};
 function scShape(s,seen){if(!s||seen.has(s))return;seen.add(s);if(Array.isArray(s)){scPts(s);return;}if(s.r!==undefined){s.x*=SC;s.y*=SC;s.r*=SC;if(s.r0)s.r0*=SC;return;}if(s.rr){s.x*=SC;s.y*=SC;}}
 function scalePlan(G){const seen=new Set();for(const k of['land','lakes','parks','noroad'])for(const s of G[k])scShape(s,seen);
-  for(const r of G.rivers)if(!seen.has(r.pts)){seen.add(r.pts);scPts(r.pts);}
+  for(const r of G.rivers.concat(G.flow||[]))if(!seen.has(r.pts)){seen.add(r.pts);scPts(r.pts);}
   if(G.cemetery)scShape(G.cemetery,seen);for(const L of G.landmarks){L[1]*=SC;L[2]*=SC;}for(const c of G.clusters){c.x*=SC;c.y*=SC;c.r*=SC;c.n=Math.round(c.n*SC*SC);}
   if(G.scramble)G.scramble=[G.scramble[0]*SC,G.scramble[1]*SC];const d=G.district;if(d)G.district=(x,y)=>d(x/SC,y/SC);return G;}
 // a scaled copy of the water and land so far, for plans that look at the mask while they are still being drawn
 function planMask(G){const cp=s=>Array.isArray(s)?s.map(p=>[p[0]*SC,p[1]*SC]):s.r!==undefined?{...s,x:s.x*SC,y:s.y*SC,r:s.r*SC,r0:s.r0&&s.r0*SC}:{...s,x:s.x*SC,y:s.y*SC};
   buildMask({land:G.land.map(cp),lakes:G.lakes.map(cp),parks:G.parks.map(cp),rivers:G.rivers.map(r=>({...r,pts:r.pts.map(p=>[p[0]*SC,p[1]*SC])}))});}
 const pMaskAt=(x,y)=>maskAt(x*SC,y*SC),pIsLand=(x,y)=>isLand(x*SC,y*SC);
+// turn a real latitude/longitude into plan units, for a city centred on latC,lonC at m metres per unit
+const geoLL=(latC,lonC,m)=>(lat,lon)=>[1440+(lon-lonC)*111320*Math.cos(latC*Math.PI/180)/m,1440-(lat-latC)*110950/m];
 function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noroad:[],segs:[],landmarks:[],clusters:[],styles:{}};
   // street sizes: local streets, collectors, and two-lanes-each-way arterials (boulevards get a planted median)
   G.sid=0;G.road=(P,w=46,o)=>{w=w<=36?46:w<=42?54:w<=46?66:w<=58?76:o&&o.blvd?112:96;const sid=o&&o.sid||++G.sid,k=o&&o.raw?1:SC;
@@ -698,6 +703,11 @@ function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noro
       const ph=dirU?(o.phy!==undefined?o.phy:o.ph):(o.phx!==undefined?o.phx:o.ph);for(let q=-ext+(ph!==undefined?ph:srr(0,sp));q<=ext;q+=sp,k++){const art=o.ev&&k%o.ev===(o.evo||0);
         let L=dirU?[P(-span,q),P(span,q)]:[P(q,-span),P(q,span)];L=wig(L,o.amp||0,o.amp?45:200);
         G.road(L,art?o.w2:o.w,{clip:o.clip,blvd:!!(art&&o.blvd),sid:o.sid,raw:1});}}};
+  // a bridge, stretched past both banks so it meets the streets on each side
+  G.bridge=(a,b,w=56,ext=45)=>{if(!G._pm){planMask(G);G._pm=1;}const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,dry=(x,y)=>(pMaskAt(x,y)&3)===1;
+    // walk each end out until it is on dry land, then a little further, so it always meets the streets on the bank
+    const out=(p,s)=>{let d=0;while(d<400&&!dry(p[0]+ux*s*d,p[1]+uy*s*d))d+=8;d+=ext;return[p[0]+ux*s*d,p[1]+uy*s*d];};
+    G.road([out(a,-1),out(b,1)],w,{bridge:true,free:true});};
   G.rotary=(x,y,r,w=46)=>{r+=16;G.road(closed(ell(x,y,r,r,0,28)),w,{free:true});G.noroad.push({x,y,r:r-5});G.parks.push({x,y,r:r-w/2-1});G.landmarks.push(['fountain',x,y,0]);};
   // patchwork of little grids, each at its own angle (London, Tokyo)
   G.yawAt=(x,y)=>{let b=null,bd=1e9;for(const s of G.gr||[]){const d=Math.hypot(x-s.x,y-s.y)-(s.R||1e9)*0;if(s.clip&&!s.clip(x,y))continue;if(d<bd){bd=d;b=s;}}return b?-b.a:0;};
@@ -708,144 +718,152 @@ function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noro
 const seedsIn=(n,f,x0=0,y0=0,x1=PW,y1=PW)=>{const o=[];let g=0;while(o.length<n&&g++<n*50){const x=srr(x0,x1),y=srr(y0,y1);if(f&&!f(x,y))continue;if(o.some(p=>Math.hypot(p.x-x,p.y-y)<260))continue;o.push({x,y});}return o;};
 
 const PLANS={
-  chicago(){const G=kit(11),AX=0;
-    const shore=crv([[2250,-40],[2280,300],[2330,650],[2420,900],[2445,1150],[2360,1400],[2380,1700],[2470,1950],[2420,2250],[2400,2600],[2380,2920]],5);
-    G.land.push([[-40,-40],...shore,[-40,2920]]);
-    G.land.push([[2380,975],[2770,975],[2770,1175],[2380,1175]]);                 // Navy Pier
-    G.rivers.push({pts:crv([[2520,1195],[2100,1185],[1700,1170],[1330,1180],[1300,800],[1210,400],[1150,-40]],4),w:56});
-    G.rivers.push({pts:crv([[1330,1180],[1370,1500],[1300,1900],[1150,2400],[1080,2920]],4),w:56});
-    const lsd=offs(shore,95);
-    const grant=[[1965,1235],[lineAt(lsd,1235,1)-40,1235],[lineAt(lsd,2050,1)-40,2050],[1965,2050]];
-    const lincoln=[[1860,-40],[lineAt(lsd,-40,1)-40,-40],[lineAt(lsd,520,1)-40,520],[1860,520]];
-    G.parks.push(grant,lincoln,{x:900,y:2350,r:150},{x:520,y:900,r:120});G.cemetery=lincoln;
-    G.noroad.push(grant,lincoln,{x:900,y:2350,r:140},{x:520,y:900,r:110});
+  // Chicago: real lakefront, Navy Pier and the river's main stem, North and South branches; Loop, Grant Park and Lincoln Park where they really are.
+  chicago(){const G=kit(11),AX=0,ll=geoLL(41.8885,-87.632,2.1),D=GEO.chicago;
+    for(const p of D.land)G.land.push(p.map(q=>q.slice()));
+    const mouth=[ll(41.8889,-87.6040),ll(41.8889,-87.6120),ll(41.8887,-87.6200),ll(41.8878,-87.6290),ll(41.8870,-87.6355)];
+    G.rivers.push({pts:crv([...mouth,[1210,1560],[1212,1594],[1192,1835],[1216,2031],[1249,2115],[1332,2560],[1341,2990]],3),w:52});            // main stem + South Branch
+    G.rivers.push({pts:crv([[1210,1560],[1147,1401],[1062,1252],[984,1173],[958,1010],[875,945],[754,921],[655,831],[552,804],[434,642],[402,566],[365,354],[298,-60]],3),w:48}); // North Branch
+    const lake=(x,y)=>!D.land.some(p=>pip(x,y,p));
+    let shoreAt=y=>{for(let x=2880;x>0;x-=10)if(!lake(x,y))return x;return 2880;};
+    const grant=[[1736,1640],[shoreAt(1640)-130,1640],[shoreAt(2100)-130,2100],[shoreAt(2540)-130,2540],[1736,2540]];
+    const lincoln=[[1400,-60],[shoreAt(-40)-120,-60],[shoreAt(250)-120,250],[1400,250]];
+    const union={...(([x,y])=>({x,y}))(ll(41.8840,-87.6655)),r:110},washsq={...(([x,y])=>({x,y}))(ll(41.8999,-87.6311)),r:60};
+    G.parks.push(grant,lincoln,union,washsq);G.cemetery=lincoln;
+    G.noroad.push(grant,lincoln,{...union,r:union.r-10},{...washsq,r:50});
     G.grid({x:1440,y:1440,a:AX,hw:1600,hh:1600,sx:235,sy:300,w:50,w2:66,ev:4,evo:1,phx:90,phy:60});
-    G.road(lsd,76,{blvd:true,free:true});
-    G.road([[2380,1132],[2745,1132]],40,{free:true});                                  // pier road
-    G.road([[1300,1060],[-40,-40]],58);G.road([[1350,1420],[-40,2350]],58);G.road([[1320,1900],[500,2920]],54);  // Milwaukee, Ogden, Archer
-    G.landmarks.push(['cityhall',1790,1315,0],['willis',1460,1500,0],['hancock',1880,880,0],['bean',2060,1330,0],['buckingham',2110,1720,0],['ferris',2580,1040,0,{water:1}]);
-    const loop=(x,y)=>Math.hypot((x-1750)/640,(y-1420)/470);
-    G.district=(x,y)=>{const d=loop(x,y);if(d<1)return'core';if(d<1.9||(x>1500&&y<950))return'mid';return'res';};
+    for(const l of D.lsd)G.road(l,76,{blvd:true,free:true});                                                     // Lake Shore Drive
+    G.road([ll(41.8916,-87.6110),ll(41.8916,-87.6010)],40,{free:true});                                          // Navy Pier
+    G.road([ll(41.8855,-87.6440),ll(41.9090,-87.6750)],58);G.road([ll(41.8840,-87.6470),ll(41.8700,-87.6680)],58); // Milwaukee, Ogden
+    G.road([[1736,1640],[1736,2540]],66,{blvd:true});                                                            // Michigan Ave
+    const w=ll(41.8789,-87.6340),h=ll(41.8988,-87.6250);
+    G.landmarks.push(['cityhall',...ll(41.8837,-87.6320),0],['willis',...w,0],['hancock',...h,0],['bean',...ll(41.8827,-87.6233),0],['buckingham',...ll(41.8758,-87.6189),0],['ferris',...ll(41.8917,-87.6075),0,{water:1}]);
+    const loop=(x,y)=>Math.hypot((x-1480)/300,(y-1830)/280);
+    G.district=(x,y)=>{const d=loop(x,y);if(d<1)return'core';if(d<1.9||(x>1250&&y<1560&&y>700))return'mid';return'res';};
     G.styles={core:{tint:'#d3d3cf',zone:'downtown',set:[0,4],gap:[3,8],dens:.35,ppl:2.2,tree:.08,front:[['office',3],['tower',3],['apartment',2],['shop',1],['supertall',.35]],fill:[['office',2],['tower',1.5],['tree',1],['bench',.6],['person',1],['trash',.4],['pigeon',.6]]},
       mid:{tint:'#e2d9c6',zone:'shops',set:[0,6],gap:[3,10],dens:.4,ppl:1.3,tree:.25,front:[['threeflat',5],['shop',2],['diner',1],['apartment',1.5],['gas',.4]],fill:[['tree',3],['bush',2],['ball',.5],['bike',.5],['cat',.4],['trash',.6],['threeflat',1]]},
       res:{tint:'#b5d99a',zone:'houses',set:[3,9],gap:[5,12],dens:.45,ppl:.7,tree:.45,front:[['bungalow',6],['threeflat',1.5],['house',1]],fill:[['tree',4],['bush',3],['ball',.6],['flower',.8],['cat',.4],['dog',.4],['bike',.4]]}};
-    G.ground='#d9d3c3';G.outer='#d9d3c3';return G;},
+    G.ground='#d9d3c3';G.outer='#d9d3c3'; return G;},
 
-  newyork(){const G=kit(21),ox=1150,oy=2380,cu=.485,su=.875,AX=Math.atan2(-.485,.875);
+  // New York: real Manhattan, Brooklyn/Queens and Jersey shorelines, Governors, Roosevelt and Liberty islands, real bridge spots.
+  newyork(){const G=kit(21),ll=geoLL(40.728,-73.995,3.4),D=GEO.newyork,[ox,oy]=ll(40.7033,-74.0170),cu=.485,su=.875,AX=Math.atan2(-.485,.875);
     const P=(u,v)=>[ox+u*cu+v*su,oy-u*su+v*cu],UV=(x,y)=>{const dx=x-ox,dy=y-oy;return[dx*cu-dy*su,dx*su+dy*cu];};
-    const hw=u=>u<=0?0:420*Math.min(1,Math.pow(u/450,.5));
-    const east=[],west=[];for(let u=0;u<=3600;u+=60){const j=u>0?srr(-12,12):0;east.push(P(u,hw(u)+j));west.unshift(P(u,-hw(u)+j));}
-    G.land.push(east.concat(west));
-    G.land.push([[3400,610],[700,610],[380,660],[0,790],[-500,980],[-900,1200],[-900,3200],[3400,3200]].map(p=>P(...p)));      // Brooklyn
-    G.land.push([[3400,-700],[900,-700],[400,-740],[-200,-790],[-900,-820],[-900,-3600],[3400,-3600]].map(p=>P(...p)));     // New Jersey
-    G.land.push(ell(...P(-330,-430),85,85,0,24));                                                                              // Liberty Island
-    const inMan=(x,y)=>{const[u,v]=UV(x,y);return u>-20&&Math.abs(v)<hw(u)+30;};
-    (G.gr||(G.gr=[])).push({x:ox,y:oy,a:.506,clip:inMan});const cp=[P(2250,-200),P(3700,-200),P(3700,200),P(2250,200)];G.parks.push(cp);G.noroad.push(cp);
-    for(const v of[-215,0,215])G.road([P(700,v),P(3700,v)],62,{blvd:v===0});
-    for(const s of[-1,1]){const L=[];for(let u=260;u<=3700;u+=80)L.push(P(u,s*(hw(u)-44)));G.road(L,54);}
-    for(let u=920;u<3700;u+=225)G.road([P(u,-460),P(u,460)],44,{clip:inMan});
-    G.road([P(700,-460),P(700,460)],54,{clip:inMan});
-    G.road(wig([P(640,30),P(3600,-470)],0),56,{clip:inMan});                           // Broadway
-    const dseeds=[[180,-60,.5],[420,180,-.35],[500,-200,.15]].map(([u,v,a])=>{const[x,y]=P(u,v);return{x,y,a:AX+a,sx:118,sy:128};});
-    G.patches(dseeds,{R:420,w:40,amp:9,clip:(x,y)=>{const[u]=UV(x,y);return u<720&&inMan(x,y);}});
-    for(const u of[560,860,1350])G.road([P(u,330),P(u+60,830)],54,{bridge:true});      // Brooklyn, Manhattan, Williamsburg bridges
-    const bk=(x,y)=>UV(x,y)[1]>500,nj=(x,y)=>UV(x,y)[1]<-540;
-    G.grid({...(([x,y])=>({x,y}))(P(1100,1350)),a:AX+.25,hw:1700,hh:1700,sx:175,sy:200,w:46,w2:60,ev:4,clip:bk});
-    G.grid({...(([x,y])=>({x,y}))(P(1200,-1300)),a:AX-.12,hw:1800,hh:1800,sx:180,sy:190,w:46,w2:60,ev:4,clip:nj});
-    G.landmarks.push(['empire',...P(1460,-107),AX],['chrysler',...P(1800,107),AX],['liberty',...P(-330,-430),-.6]);
-    G.clusters.push({...(([x,y])=>({x,y}))(P(1990,-150)),r:150,k:'billboard',n:16});
-    G.district=(x,y)=>{const[u,v]=UV(x,y);if(v>450)return'bk';if(v<-500)return v>-1100?'jc':'mid';
-      if(u<720)return'fidi';if(u<1250)return'mid';if(u<2200)return'fidi';return'res';};
+    const cp=p=>p.map(q=>q.slice());G.land.push(cp(D.man));for(const p of D.bq)G.land.push(cp(p));for(const p of D.nj)G.land.push(cp(p));for(const p of D.isl)G.land.push(cp(p));
+    G.flow=[D.man,...D.bq,...D.nj].map(p=>({pts:closed(p.map(q=>q.slice()))}));                                  // shore directions, so bridges keep crossing the water
+    const inMan=(x,y)=>pip(x,y,D.man),bk=(x,y)=>D.bq.some(p=>pip(x,y,p)),nj=(x,y)=>D.nj.some(p=>pip(x,y,p));
+    (G.gr||(G.gr=[])).push({x:ox,y:oy,a:.506,clip:inMan});
+    const cpk=[ll(40.7644,-73.9730),ll(40.7681,-73.9819)],up=P(1200,0);const cpp=[cpk[0],cpk[1],[cpk[1][0]+up[0]-ox,cpk[1][1]+up[1]-oy],[cpk[0][0]+up[0]-ox,cpk[0][1]+up[1]-oy]];
+    G.parks.push(cpp);G.noroad.push(cpp);
+    const wsq={...(([x,y])=>({x,y}))(ll(40.7308,-73.9973)),r:40};G.parks.push(wsq);G.noroad.push({...wsq,r:34});
+    for(const v of[-250,-34,180])G.road([P(780,v),P(3700,v)],62,{blvd:v===-34,clip:inMan});                       // avenues (5th in the middle)
+    for(let u=900;u<3700;u+=225)G.road([P(u,-900),P(u,900)],44,{clip:inMan});                                    // cross streets
+    G.road([P(780,-900),P(780,900)],54,{clip:inMan});                                                            // Houston St
+    G.road(crv([ll(40.7047,-74.0130),ll(40.7200,-74.0040),ll(40.7359,-73.9911),ll(40.7411,-73.9897),ll(40.7580,-73.9855),ll(40.7680,-73.9819)],3),56,{clip:inMan}); // Broadway
+    const dseeds=[[250,-60,.5],[480,180,-.35],[560,-260,.15],[700,350,.3]].map(([u,v,a])=>{const[x,y]=P(u,v);return{x,y,a:AX+a,sx:118,sy:128};});
+    G.patches(dseeds,{R:420,w:40,amp:9,clip:(x,y)=>UV(x,y)[0]<800&&inMan(x,y)});
+    for(const[a,b]of[[[40.7081,-74.0002],[40.7032,-73.9925]],[[40.7130,-73.9936],[40.7004,-73.9883]],[[40.7180,-73.9790],[40.7110,-73.9620]],[[40.7590,-73.9600],[40.7530,-73.9440]]])
+      G.bridge(ll(...a),ll(...b),54);                                                                          // Brooklyn, Manhattan, Williamsburg, Queensboro
+    G.grid({...(([x,y])=>({x,y}))(ll(40.7050,-73.9700)),a:AX+.25,hw:1700,hh:1700,sx:175,sy:200,w:46,w2:60,ev:4,clip:bk});
+    G.grid({...(([x,y])=>({x,y}))(ll(40.7300,-74.0500)),a:AX-.12,hw:1800,hh:1800,sx:180,sy:190,w:46,w2:60,ev:4,clip:nj});
+    G.landmarks.push(['empire',...ll(40.7484,-73.9857),AX],['chrysler',...ll(40.7516,-73.9755),AX],['liberty',...ll(40.6892,-74.0445),-.6,{water:1}]);
+    G.clusters.push({...(([x,y])=>({x,y}))(ll(40.7580,-73.9855)),r:150,k:'billboard',n:16});
+    G.district=(x,y)=>{if(bk(x,y))return'bk';if(nj(x,y))return'jc';const[u]=UV(x,y);
+      if(u<800)return'fidi';if(u<1350)return'mid';if(u<2300)return'fidi';return'res';};
     G.styles={fidi:{tint:'#d0d0cd',zone:'downtown',set:[0,2],gap:[2,5],dens:.4,ppl:2.6,tree:.05,front:[['nysetback',3],['office',2],['tower',1.5],['supertall',.4],['apartment',1.5],['tenement',1]],fill:[['office',1.5],['nysetback',1],['apartment',1],['person',2],['bench',.8],['tree',1],['cart',.4],['phone',.3],['trash',.5],['pigeon',.8]],dens:.5},
       mid:{tint:'#e0d6c4',zone:'shops',set:[0,0],gap:[1,4],dens:.35,ppl:1.8,tree:.15,front:[['tenement',5],['brownstone',1.5],['shop',1.5],['diner',.8]],fill:[['tree',2],['trash',1],['bike',.6],['cat',.3],['person',1.2],['dumpster',.4],['tenement',1],['bench',.5],['flower',.6]],dens:.5},
       res:{tint:'#e4dccb',zone:'rows',set:[0,2],gap:[1,4],dens:.4,ppl:1.2,tree:.35,front:[['brownstone',6],['tenement',1.5],['apartment',.8]],fill:[['tree',3],['bush',1.5],['bike',.5],['cat',.4],['dog',.3],['brownstone',.6]]},
       bk:{tint:'#ddd5c2',zone:'rows',set:[0,3],gap:[1,5],dens:.4,ppl:1,tree:.35,front:[['brownstone',5],['tenement',1.5],['house',.7],['shop',1],['diner',.3]],fill:[['tree',3],['bush',1.5],['ball',.4],['bike',.5],['cat',.4],['dog',.3]]},
       jc:{tint:'#d8d6d0',zone:'downtown',set:[0,4],gap:[3,8],dens:.35,ppl:1.4,tree:.15,front:[['apartment',3],['office',2],['tower',1.5],['tenement',2],['shop',1]],fill:[['tree',2],['bench',.5],['person',.6],['office',.6]]}};
-    G.ground='#dcd5c5';G.outer='#5fb6df';return G;},
+    G.ground='#dcd5c5';G.outer='#5fb6df'; return G;},
 
-  dc(){const G=kit(31);
-    const pot=crv([[470,-40],[530,450],[640,950],[760,1450],[880,1900],[1000,2350],[1100,2920]],4),ana=crv([[900,2280],[1250,2190],[1650,2090],[2050,1920],[2450,1700],[2920,1500]],4);
-    G.land.push([[-40,-40],[2920,-40],[2920,2920],[-40,2920]]);
-    G.rivers.push({pts:pot,w:270},{pts:ana,w:140});G.bridgesOnly=true;
-    G.lakes.push(ell(1150,1700,115,90,0,28));                                          // Tidal Basin
-    const potX=y=>lineAt(pot,y,1),anaY=x=>{const v=lineAt(ana,x,0);return v===null?1e9:v;};
-    const east=(x,y)=>x>potX(y)&&!(x>900&&y>anaY(x)),va=(x,y)=>x<potX(y),se=(x,y)=>x>900&&y>anaY(x);
-    const mall=[[1000,1415],[1950,1415],[1950,1585],[1000,1585]],cap=[[1950,1340],[2150,1340],[2150,1660],[1950,1660]],wh=[[1390,1170],[1570,1170],[1570,1415],[1390,1415]];
-    G.parks.push(mall,cap,wh,ell(450,1650,180,140,.3),{x:2250,y:500,r:120});
-    G.noroad.push(mall,cap,wh,ell(450,1650,170,130,.3),{x:2250,y:500,r:110});
+  // Washington DC: the real Potomac, Washington Channel, Tidal Basin and Anacostia; the Mall from the Lincoln Memorial to the Capitol.
+  dc(){const G=kit(31),ll=geoLL(38.889,-77.030,2.2),D=GEO.dc;
+    G.land.push([[-60,-60],[2940,-60],[2940,2940],[-60,2940]]);for(const p of D.water)G.lakes.push(p.map(q=>q.slice()));G.maxWet=60;G.flow=D.water.map(p=>({pts:closed(p.map(q=>q.slice()))}));
+    const anac=[[2040,2940],[2300,2690],[2550,2400],[2940,2330]];
+    const va=(x,y)=>pip(x,y,D.va),se=(x,y)=>{const v=lineAt(anac,x,0);return x>2040&&v!==null&&y>v;},east=(x,y)=>!va(x,y)&&!se(x,y);
+    const box=(n,s,w,e)=>[ll(n,w),ll(n,e),ll(s,e),ll(s,w)];
+    const mall=box(38.8915,38.8875,-77.0480,-77.0130),cap=box(38.8925,38.8865,-77.0130,-77.0050),wh=box(38.9000,38.8915,-77.0395,-77.0335),ep=box(38.8790,38.8700,-77.0340,-77.0260);
+    G.parks.push(mall,cap,wh,{...(([x,y])=>({x,y}))(ll(38.8930,-76.9988)),r:55},{...(([x,y])=>({x,y}))(ll(38.8900,-76.9902)),r:70});
+    G.noroad.push(mall,cap,wh,{...(([x,y])=>({x,y}))(ll(38.8930,-76.9988)),r:48},{...(([x,y])=>({x,y}))(ll(38.8900,-76.9902)),r:62});
     G.grid({x:1440,y:1440,a:0,hw:1600,hh:1600,sx:175,sy:175,w:50,w2:60,ev:4,ph:100,clip:east});
-    G.road([[900,1355],[2920,1355]],62,{blvd:true});G.road([[980,1645],[2920,1645]],62,{blvd:true});             // Constitution & Independence
-    G.road([[2195,1300],[2195,1700]],50);
-    G.road([[1335,1080],[1335,1355]],52);G.road([[1625,1080],[1625,1355]],52);G.road([[1335,1120],[1625,1120]],52);
-    const av=(P,w=62,o)=>G.road(P,w,Object.assign({clip:east},o||{}));
-    av([[1960,1355],[1625,1150]],66,{blvd:true});av([[1335,1120],[1020,960],[700,780]],66,{blvd:true});av([[2140,1570],[2700,1900]],62);    // Pennsylvania
-    av([[1950,1610],[1550,1880]]);av([[2920,2050],[2250,1250],[1750,1010],[1250,820],[800,500]]);                    // Maryland, Massachusetts
-    av([[1480,1160],[1250,820],[1050,-40]]);av([[1580,1170],[2100,900],[2920,520]]);av([[1530,1160],[1750,820],[1900,300]]);av([[2040,1330],[2350,850],[2700,200]]);
-    G.rotary(1250,820,62);G.rotary(1750,820,56);G.rotary(1020,960,52);
-    for(const P of[[[1000,1500],[540,1580]],[[780,830],[380,830]],[[1020,1840],[640,1930]],[[1640,1960],[1700,2300]],[[2230,1730],[2350,2010]]])G.road(P,56,{bridge:true});
-    G.grid({x:300,y:1500,a:.35,hw:1300,hh:1300,sx:210,sy:230,w:46,clip:va});
-    G.grid({x:1800,y:2500,a:-.3,hw:1000,hh:1000,sx:200,sy:210,w:46,clip:se});
-    G.landmarks.push(['capitol',2050,1500,-HP],['wamonument',1500,1500,0],['lincoln',1060,1500,HP],['whitehouse',1480,1260,0]);
-    G.district=(x,y)=>{if(va(x,y))return'va';if(se(x,y))return'res';if(x>1250&&x<2000&&y>820&&y<1400)return'core';if(x<1060&&y<1150)return'gtown';return Math.hypot(x-1650,y-1250)<760?'mid':'res';};
+    G.road([ll(38.8925,-77.0500),ll(38.8925,-76.9940)],62,{blvd:true,clip:east});G.road([ll(38.8868,-77.0460),ll(38.8868,-76.9940)],62,{blvd:true,clip:east}); // Constitution & Independence
+    const av=(a,o)=>G.road(a.map(q=>ll(...q)),62,Object.assign({clip:east},o||{}));
+    av([[38.8920,-77.0110],[38.8960,-77.0330],[38.9000,-77.0420],[38.9050,-77.0570]],{blvd:true});            // Pennsylvania Ave
+    av([[38.8990,-77.0070],[38.9030,-77.0240],[38.9097,-77.0434],[38.9200,-77.0560]]);                         // Massachusetts Ave
+    av([[38.9000,-77.0370],[38.9097,-77.0434],[38.9200,-77.0500]]);                                            // Connecticut Ave
+    av([[38.8990,-77.0340],[38.9056,-77.0300],[38.9150,-77.0150]]);                                            // New York Ave
+    av([[38.8880,-77.0120],[38.8820,-77.0250]]);av([[38.8890,-77.0050],[38.8790,-76.9870]]);                   // Maryland, Pennsylvania SE
+    av([[38.9056,-77.0365],[38.9200,-77.0365]]);av([[38.8930,-76.9988],[38.9020,-76.9988]]);                    // 16th St, 4th St NE
+    G.road([ll(38.8862,-77.0505),ll(38.8862,-77.0460),ll(38.8868,-77.0440)],56);                                // Lincoln Memorial to Independence Ave
+    for(const[a,b]of[[[38.8862,-77.0505],[38.8835,-77.0620]],[[38.8790,-77.0385],[38.8640,-77.0440]],[[38.8775,-77.0330],[38.8660,-77.0400]],[[38.8710,-77.0090],[38.8620,-77.0050]],[[38.8750,-76.9940],[38.8660,-76.9890]]])
+      G.bridge(ll(...a),ll(...b),56);                                                                          // Memorial, 14th St, Roosevelt, South Capitol, 11th St bridges
+    for(const[la,lo,r]of[[38.9097,-77.0434,58],[38.9096,-77.0297,50],[38.9056,-77.0365,50],[38.9024,-77.0500,48]])G.rotary(...ll(la,lo),r); // Dupont, Logan, Thomas, Washington circles
+    G.grid({...(([x,y])=>({x,y}))(ll(38.8700,-77.0700)),a:.35,hw:1300,hh:1300,sx:210,sy:230,w:46,clip:va});
+    G.grid({...(([x,y])=>({x,y}))(ll(38.8600,-76.9800)),a:-.3,hw:1000,hh:1000,sx:200,sy:210,w:46,clip:se});
+    G.landmarks.push(['capitol',...ll(38.8899,-77.0091),-HP],['wamonument',...ll(38.8895,-77.0353),0],['lincoln',...ll(38.8893,-77.0502),HP],['whitehouse',...ll(38.8977,-77.0365),0]);
+    const[gx,gy]=ll(38.9060,-77.0630);
+    G.district=(x,y)=>{if(va(x,y))return'va';if(se(x,y))return'res';const[cx,cy]=ll(38.8960,-77.0300);if(Math.hypot(x-gx,y-gy)<380)return'gtown';
+      if(Math.abs(x-cx)<520&&Math.abs(y-cy)<260)return'core';return Math.hypot(x-cx,y-cy)<900?'mid':'res';};
     G.styles={core:{tint:'#dedad0',zone:'downtown',set:[2,8],gap:[4,10],dens:.35,ppl:1.8,tree:.3,front:[['federal',4],['apartment',2],['shop',1.5],['diner',.4]],fill:[['tree',3],['bench',1],['person',1],['flower',1],['federal',.6]]},
       mid:{tint:'#e6dcc8',zone:'rows',set:[2,6],gap:[3,8],dens:.4,ppl:1.2,tree:.35,front:[['dcrow',5],['federal',1],['shop',1.5],['apartment',1]],fill:[['tree',3],['bush',1.5],['bike',.5],['cat',.4],['flower',.8],['bench',.6],['person',.8]],dens:.55},
       res:{tint:'#bcdba0',zone:'houses',set:[4,10],gap:[3,10],dens:.45,ppl:.8,tree:.45,front:[['dcrow',4],['house',2],['victorian',.5]],fill:[['tree',4],['bush',2],['ball',.6],['dog',.4],['cat',.4],['flower',.8]]},
       gtown:{tint:'#e4d3bd',zone:'rows',set:[0,3],gap:[2,6],dens:.4,ppl:1.2,tree:.35,front:[['dcrow',6],['shop',1],['victorian',.6]],fill:[['tree',3],['bush',1.5],['flower',1],['bike',.4]]},
       va:{tint:'#b7d897',zone:'houses',set:[8,16],gap:[6,14],dens:.45,ppl:.6,tree:.45,front:[['house',4],['bungalow',1.5],['apartment',.5]],fill:[['tree',4],['bush',2.5],['ball',.6],['dog',.4],['flower',.8]]}};
-    G.ground='#ddd6c6';G.outer='#cfe0b8';return G;},
+    G.ground='#ddd6c6';G.outer='#cfe0b8'; return G;},
 
-  london(){const G=kit(41);
-    const th=crv([[-40,1480],[300,1560],[620,1720],[900,1760],[1100,1640],[1200,1450],[1320,1280],[1550,1180],[1850,1170],[2100,1250],[2300,1400],[2500,1620],[2700,1700],[2920,1640]],5);
-    G.land.push([[-40,-40],[2920,-40],[2920,2920],[-40,2920]]);G.rivers.push({pts:th,w:120});G.bridgesOnly=true;
-    const hyde=[[280,760],[820,740],[860,1150],[300,1180]],stj=[[900,1280],[1080,1260],[1100,1360],[920,1380]];
-    G.parks.push(hyde,{x:1050,y:380,r:215},stj,{x:2350,y:2200,r:180},{x:500,y:2250,r:160});
-    G.noroad.push(hyde,{x:1050,y:380,r:209},stj,{x:2350,y:2200,r:170},{x:500,y:2250,r:150});
-    G.lakes.push(band(crv([[400,960],[560,920],[720,985]],4),44),ell(1000,1322,60,16,-.08,20));
-    planMask(G);const seeds=seedsIn(19,(x,y)=>pMaskAt(x,y)!==2).map(s=>({x:s.x,y:s.y,a:srr(-.7,.7),sx:srr(185,225),sy:srr(190,235)}));
+  // London: the real bends of the Thames, its bridges and embankments; Westminster, the City, Hyde Park and Regent's Park where they are.
+  london(){const G=kit(41),ll=geoLL(51.513,-0.125,2.7),D=GEO.london;
+    G.land.push([[-60,-60],[2940,-60],[2940,2940],[-60,2940]]);for(const p of D.water)G.lakes.push(p.map(q=>q.slice()));
+    const box=(n,s,w,e)=>[ll(n,w),ll(n,e),ll(s,e),ll(s,w)];
+    const hyde=[ll(51.5131,-0.1900),ll(51.5131,-0.1590),ll(51.5027,-0.1530),ll(51.5015,-0.1900)],green=[ll(51.5068,-0.1475),ll(51.5040,-0.1390),ll(51.5018,-0.1425),ll(51.5027,-0.1520)],stj=box(51.5048,51.5010,-0.1400,-0.1290);
+    const reg={...(([x,y])=>({x,y}))(ll(51.5300,-0.1560)),r:230};
+    G.parks.push(hyde,green,stj,reg);G.noroad.push(hyde,green,stj,{...reg,r:224});
+    G.lakes.push(band(crv([ll(51.5085,-0.1750),ll(51.5060,-0.1680),ll(51.5050,-0.1600)],4),40),ell(...ll(51.5025,-0.1340),65,15,-.1,20));   // Serpentine, St James's lake
+    planMask(G);const seeds=seedsIn(22,(x,y)=>pMaskAt(x,y)===1).map(s=>({x:s.x,y:s.y,a:srr(-.7,.7),sx:srr(185,225),sy:srr(190,235)}));
     G.patches(seeds,{R:520,w:40,amp:9,margin:10});
-    for(const s of[-1,1])G.road(offs(th,s*112),48);                                   // embankments
-    for(let i=0;i<8;i++){const a=i/8*TAU+.3;G.road(wig([[1950+Math.cos(a)*40,1040+Math.sin(a)*40],[1950+Math.cos(a)*2300,1040+Math.sin(a)*2300]],38,60),58,{bridge:true,clip:(x,y)=>pMaskAt(x,y)!==0});}
-    G.road(closed(ell(1500,1150,1180,1000,0,40,.04)),64,{bridge:true,clip:(x,y)=>pMaskAt(x,y)!==0});            // ring road
-    G.road(wig([[880,690],[1500,700],[1900,780]],10),56);                              // Oxford St
-    G.road([[880,690],[905,1240]],58);                                                // Park Lane
-    G.road(closed(ell(1050,380,229,229,0,32)),44,{free:true});                        // Outer Circle
-    for(const[x,y]of[[620,1720],[900,1760],[1180,1500],[1310,1290],[1650,1170],[1930,1190],[2470,1590]]){let b=1e9,q=null;
-      for(let i=0;i<th.length-1;i++){const p=projSeg(x,y,...th[i],...th[i+1]);if(p.d<b){b=p.d;const dx=th[i+1][0]-th[i][0],dy=th[i+1][1]-th[i][1],l=Math.hypot(dx,dy);q=[p.x,p.y,-dy/l,dx/l];}}
-      G.road([[q[0]-q[2]*125,q[1]-q[3]*125],[q[0]+q[2]*125,q[1]+q[3]*125]],52,{bridge:true});}
-    G.rotary(905,1260,56);
-    G.landmarks.push(['bigben',1090,1370,0],['eye',1340,1500,1.02],['towerbridge',2250,1360,0,{river:1}],['stpauls',1780,1010,0],['gherkin',2080,960,0],['shard',2020,1390,0]);
-    G.clusters.push({x:1250,y:1050,r:90,k:'billboard',n:6});
-    G.district=(x,y)=>Math.hypot(x-1950,y-1020)<370?'core':Math.hypot((x-1400)/950,(y-1150)/700)<1?'mid':'res';
+    for(const l of D.emb)G.road(l,48);G.flow=D.emb.map(p=>({pts:p.map(q=>q.slice())}));                                                                           // embankments
+    for(const b of D.bridges)G.bridge(b[0],b[1],52,60);
+    G.road(wig([ll(51.5131,-0.1590),ll(51.5152,-0.1418),ll(51.5163,-0.1300)],8),56);                            // Oxford St
+    G.road([ll(51.5131,-0.1590),ll(51.5027,-0.1530)],58);                                                        // Park Lane
+    G.road([ll(51.5027,-0.1530),ll(51.5100,-0.1347)],56);G.road([ll(51.5152,-0.1418),ll(51.5100,-0.1347),ll(51.5080,-0.1281)],56); // Piccadilly, Regent St
+    G.road([ll(51.5080,-0.1281),ll(51.5115,-0.1160),ll(51.5138,-0.1040),ll(51.5138,-0.0984),ll(51.5133,-0.0890)],56);            // Strand to Bank
+    G.road([ll(51.5080,-0.1281),ll(51.5010,-0.1260)],56);                                                        // Whitehall
+    G.road(closed(ell(reg.x,reg.y,244,244,0,32)),44,{free:true});                                               // Outer Circle
+    G.rotary(...ll(51.5027,-0.1530),56);
+    G.landmarks.push(['bigben',...ll(51.5007,-0.1262),0,{fit:1}],['eye',...ll(51.5033,-0.1190),1.02,{fit:1}],['towerbridge',...ll(51.5055,-0.0754),HP+.1,{water:1}],['stpauls',...ll(51.5138,-0.0984),0],['gherkin',...ll(51.5145,-0.0803),0],['shard',...ll(51.5045,-0.0865),0]);
+    G.clusters.push({...(([x,y])=>({x,y}))(ll(51.5100,-0.1347)),r:90,k:'billboard',n:6});
+    const[bx,by]=ll(51.5133,-0.0890),[wx,wy]=ll(51.5110,-0.1350);
+    G.district=(x,y)=>Math.hypot(x-bx,y-by)<380?'core':Math.hypot((x-wx)/700,(y-wy)/480)<1?'mid':'res';
     G.styles={core:{tint:'#d4d2cc',zone:'downtown',set:[0,3],gap:[2,6],dens:.35,ppl:2.2,tree:.1,front:[['office',3],['tower',2],['pub',1],['terrace',.6],['shop',1]],fill:[['office',2],['tower',1],['person',1],['bench',.5],['pigeon',.6],['tree',1]]},
       mid:{tint:'#e2dccd',zone:'shops',set:[0,3],gap:[1,5],dens:.4,ppl:1.6,tree:.25,front:[['terrace',5],['pub',2],['shop',2],['victorian',1],['apartment',.8]],fill:[['tree',3],['bush',1.5],['bike',.5],['pigeon',.5],['cat',.3],['terrace',.6]]},
       res:{tint:'#c2dca8',zone:'rows',set:[2,8],gap:[2,8],dens:.45,ppl:.9,tree:.4,front:[['terrace',4],['victorian',3],['house',1],['pub',.6]],fill:[['tree',4],['bush',2.5],['ball',.5],['cat',.4],['dog',.3],['flower',.8]]}};
-    G.ground='#dcd6c6';G.outer='#cfe0b8';return G;},
+    G.ground='#dcd6c6';G.outer='#cfe0b8'; return G;},
 
-  tokyo(){const G=kit(51),C0=[1300,1150];
-    const shore=crv([[2920,1250],[2650,1450],[2400,1650],[2200,1900],[2000,2200],[1850,2500],[1750,2920]],5);
-    G.land.push([[-40,-40],[2920,-40],...shore,[-40,2920]]);
-    G.land.push(ell(2420,2370,175,120,-.4,30));                                        // Odaiba
-    G.rivers.push({pts:crv([[2250,-40],[2190,400],[2080,800],[2040,1200],[2090,1550],[2250,1820],[2450,2020]],4),w:90});
-    G.parks.push({x:1250,y:1150,r:188});G.lakes.push({x:1250,y:1150,r:240,r0:190});G.noroad.push({x:1250,y:1150,r:252});
-    const temple=[[1790,360],[2010,360],[2010,590],[1790,590]];G.parks.push(temple,{x:880,y:1950,r:165},ell(500,1300,170,125,.3));
-    G.noroad.push(temple,{x:880,y:1950,r:155},ell(500,1300,160,115,.3));
+  // Tokyo: real Tokyo Bay shore and Sumida River; the Imperial Palace, Yamanote line loop, Shinjuku, Shibuya, Ginza, Asakusa and the towers where they are.
+  tokyo(){const G=kit(51),ll=geoLL(35.685,139.754,3.8),D=GEO.tokyo,C0=ll(35.6852,139.7528);
+    for(const p of D.land)G.land.push(p.map(q=>q.slice()));
+    G.rivers.push({pts:crv([ll(35.7400,139.8150),ll(35.7270,139.8120),ll(35.7160,139.8060),ll(35.7100,139.7990),ll(35.7060,139.7950),ll(35.6930,139.7880),ll(35.6870,139.7910),ll(35.6820,139.7900),ll(35.6760,139.7860),ll(35.6700,139.7800),ll(35.6640,139.7740),ll(35.6550,139.7720)],3),w:70}); // Sumida River
+    const pal={x:C0[0],y:C0[1]};G.parks.push({...pal,r:170});G.lakes.push({...pal,r:220,r0:172});G.noroad.push({...pal,r:232});
+    const sj=ll(35.7148,139.7967),temple=[[sj[0]-110,sj[1]-120],[sj[0]+110,sj[1]-120],[sj[0]+110,sj[1]+110],[sj[0]-110,sj[1]+110]];
+    const shiba={...(([x,y])=>({x,y}))(ll(35.6570,139.7480)),r:120},ueno=ell(...ll(35.7150,139.7730),150,120,.2),gyoen=ell(...ll(35.6852,139.7101),170,110,0),yoyogi=ell(...ll(35.6740,139.6970),150,190,.2),hibiya={...(([x,y])=>({x,y}))(ll(35.6737,139.7564)),r:65};
+    G.parks.push(temple,shiba,ueno,gyoen,yoyogi,hibiya);G.noroad.push(temple,{...shiba,r:110},ueno,gyoen,yoyogi,{...hibiya,r:58});
     const dry=(x,y)=>pMaskAt(x,y)!==0;
-    G.road(closed(ell(1250,1150,292,292,0,32)),54,{free:true});                      // around the palace moat
-    G.road(closed(ell(...C0,830,800,0,48,.035)),60,{bridge:true,clip:dry});          // Yamanote ring
-    G.road(closed(ell(...C0,1350,1300,0,56,.03)),60,{bridge:true,clip:dry});
-    for(let i=0;i<8;i++){const a=i/8*TAU+.2;G.road(wig([[1250+Math.cos(a)*292,1150+Math.sin(a)*292],[1250+Math.cos(a)*2400,1150+Math.sin(a)*2400]],25,60),62,{bridge:true,clip:dry});}
-    planMask(G);const seeds=seedsIn(26,(x,y)=>pIsLand(x,y)&&Math.hypot(x-1250,y-1150)>320).map(s=>({x:s.x,y:s.y,a:srr(-.8,.8),sx:srr(165,200),sy:srr(165,200)}));
+    G.road(closed(ell(pal.x,pal.y,252,252,0,32)),54,{free:true});                                               // around the palace moat
+    const yam=[[35.6812,139.7671],[35.6918,139.7709],[35.6984,139.7731],[35.7075,139.7745],[35.7141,139.7774],[35.7280,139.7710],[35.7360,139.7470],[35.7295,139.7109],[35.7128,139.7038],[35.6896,139.7006],[35.6830,139.7020],[35.6702,139.7027],[35.6595,139.7005],[35.6467,139.7101],[35.6300,139.7300],[35.6555,139.7570],[35.6663,139.7583],[35.6750,139.7630]].map(q=>ll(...q));
+    G.road(closed(crv(closed(yam),3)),60,{bridge:true,clip:dry});                                              // Yamanote line loop
+    for(let i=0;i<8;i++){const a=i/8*TAU+.2;G.road(wig([[pal.x+Math.cos(a)*252,pal.y+Math.sin(a)*252],[pal.x+Math.cos(a)*2600,pal.y+Math.sin(a)*2600]],25,60),62,{bridge:true,clip:dry});}
+    planMask(G);const seeds=seedsIn(26,(x,y)=>pIsLand(x,y)&&Math.hypot(x-pal.x,y-pal.y)>300).map(s=>({x:s.x,y:s.y,a:srr(-.8,.8),sx:srr(165,200),sy:srr(165,200)}));
     G.patches(seeds,{R:480,w:36,amp:5,margin:10,clip:dry});
-    G.road([[1950,2150],[2330,2330]],56,{bridge:true});                               // Rainbow Bridge
-    G.landmarks.push(['castle',1250,1150,0],['pagoda',1900,430,0],['torii',1900,548,0],['tokyotower',880,1950,0],['skytree',2420,560,0]);
-    for(const[x,y,r,n]of[[700,1650,170,14],[450,850,200,12],[1750,1550,150,8]])G.clusters.push({x,y,r,k:'billboard',n});
-    G.scramble=[700,1650];
-    const hub=(x,y,X,Y,R)=>Math.hypot(x-X,y-Y)<R;
-    G.district=(x,y)=>hub(x,y,450,850,300)||hub(x,y,1650,1150,260)?'core':hub(x,y,700,1650,260)||hub(x,y,1750,1550,220)||hub(x,y,700,350,220)||hub(x,y,1700,450,200)?'shop':'res';
+    G.landmarks.push(['castle',pal.x,pal.y,0],['pagoda',sj[0]+40,sj[1]-40,0],['torii',sj[0]+40,sj[1]+80,0],['tokyotower',...ll(35.6586,139.7454),0],['skytree',...ll(35.7101,139.8107),0]);
+    const sh=ll(35.6595,139.7005),sk=ll(35.6896,139.7006),ak=ll(35.6984,139.7731),gz=ll(35.6717,139.7650);
+    for(const[[x,y],r,n]of[[sh,170,14],[sk,200,12],[ak,140,8],[gz,140,8]])G.clusters.push({x,y,r,k:'billboard',n});
+    G.scramble=sh;
+    const hub=(x,y,[X,Y],R)=>Math.hypot(x-X,y-Y)<R,ts=ll(35.6812,139.7671),ik=ll(35.7295,139.7109),rp=ll(35.6628,139.7310),as=ll(35.7120,139.7950);
+    G.district=(x,y)=>hub(x,y,sk,320)||hub(x,y,ts,280)?'core':hub(x,y,sh,280)||hub(x,y,gz,240)||hub(x,y,ak,220)||hub(x,y,ik,240)||hub(x,y,rp,200)||hub(x,y,as,200)?'shop':'res';
     G.styles={core:{tint:'#d2d3d4',zone:'downtown',set:[0,3],gap:[2,6],dens:.4,ppl:2.6,tree:.08,front:[['office',3],['tower',3],['supertall',.5],['tkapt',1.5],['pencil',1.5]],fill:[['office',2],['tower',1],['person',1],['vending',.5],['tree',1],['bike',.5]]},
       shop:{tint:'#dedbd5',zone:'shops',set:[0,1],gap:[0,3],dens:.4,ppl:2.4,tree:.08,front:[['pencil',5],['konbini',2],['tkapt',2],['shop',1],['diner',.5]],fill:[['pencil',1.5],['vending',1],['bike',1],['person',.8],['tree',.6],['tkapt',.6]]},
       res:{tint:'#d9dccb',zone:'houses',set:[0,4],gap:[1,5],dens:.55,ppl:.9,tree:.2,front:[['jhouse',6],['tkapt',1.5],['konbini',.8],['pencil',1]],fill:[['jhouse',2.5],['tree',2],['bush',1.2],['vending',.6],['bike',.8],['cat',.4]]}};
-    G.ground='#dcd8cc';G.outer='#cfd6c4';return G;},
+    G.ground='#dcd8cc';G.outer='#cfd6c4'; return G;},
 };
 
 /* ---------- painting a natural city ---------- */
@@ -3213,11 +3231,11 @@ function holeMeshes(h){sharedMouthMats();
   const well=new THREE.Mesh(wellGeo,wellMat);
   const floor=new THREE.Mesh(floorGeo,floorMat);
   const tongue=new THREE.Mesh(tongueGeo,TONGUE_MAT);
-  const lipMat=glossy(h.color,.3,.45),lipInMat=glossy(shade(h.color,-.45),.5,.2);
+  const lipMat=skinLipMat(h.skin,h.color),lipInMat=glossy(shade(h.color,-.45),.5,.2);
   const lips=new THREE.Mesh(lipsGeo,lipMat);lips.castShadow=true;
   const lipIn=new THREE.Mesh(lipInGeo,lipInMat);
   const teeth=new THREE.Mesh(teethGeo,TEETH_MAT);
-  const glow=new THREE.Mesh(glowGeo,glowMatFor(h.color));glow.renderOrder=1;
+  const glow=new THREE.Mesh(glowGeo,glowMatFor((SKINS[h.skin]&&SKINS[h.skin].glow)||h.color));glow.renderOrder=1;
   const eyes=new THREE.Group(),lidMat=glossy(shade(h.color,-.08),.35,.35),browMat=glossy(shade(h.color,-.55),.45,.2),irisMat=glossy('#2a2238',.2,.6),E=[];
   for(const side of[-1,1]){const e={side,w:new THREE.Mesh(eyeGeo,EYE_MAT),i:new THREE.Mesh(irisGeo,irisMat),p:new THREE.Mesh(pupilGeo,PUPIL_MAT),g:new THREE.Mesh(pupilGeo,GLINT_MAT),
       l:new THREE.Mesh(lidGeo,lidMat),b:new THREE.Mesh(browGeo,browMat)};
@@ -3520,12 +3538,12 @@ skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
 function newTown(){genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
 function newGame(){
   clearBanners();for(const h of holes)disposeHole(h);clearPopups();pend={pts:0,t:0};tilting.clear();ghosted.clear();for(const g of ghostPool)g.visible=false;
-  if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;
+  if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;roundNews=[];
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
-  player.human=true;player.pid=MP.on?MP.me:'me';holes.push(player);
-  if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;if(!own){h.net=true;h.buf=[];}holes.push(h);}}
-  else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,5);
+  player.human=true;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
+  if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;h.skin=SKINS[r.skin]?r.skin:'classic';h.trail=TRAILS[r.trail]?r.trail:'none';if(!own){h.net=true;h.buf=[];}holes.push(h);}}
+  else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
   for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
   // Every phone knows the same starting positions, even before its first network update.
   if(MP.on)withSeed(MP.seed,()=>{for(const r of MP.roster)spawn(holes.find(h=>h.pid===r.id));});
@@ -3637,6 +3655,8 @@ function endGame(){
     if(unl)$('overSub').textContent=CITIES[unl].name+' is unlocked!';
     if(nx){nb.textContent='NEXT CITY: '+CITIES[nx].name.toUpperCase();nb.dataset.v=nx;nb.classList.remove('hidden');}}
   else if(!MP.on&&!beaten.has(cityId))$('overSub').textContent+=' · Finish 1st to unlock the next city';
+  const rw=rewardsEnd(pos,rk),st=rw.stars?'<div class="rwstars">'+[1,2,3].map(i=>i<=rw.stars?'★':'☆').join('')+'</div>':'';
+  $('rewardsBox').innerHTML=st+'<div class="rwcoins"><span class="coin"></span>+'+rw.earn+' coins <small>(you have '+SAVE.coins+')</small></div>'+roundNews.map(n=>'<div class="rwnews">'+esc(n)+'</div>').join('');
   $('results').innerHTML=rk.map((h,i)=>`<div class="${h===player?'me':''}"><span>${i+1}. <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h.color}"></span> ${esc(h.name)}</span><span>${h.score}</span></div>`).join('');
   mpOverButtons();$('over').classList.remove('hidden');['topl','timer','board','pause'].forEach(i=>$(i).classList.add('hidden'));
   for(const h of holes)if(h.m)h.m.el.style.display='none';
@@ -3794,7 +3814,7 @@ function deactivate(o){__dbg.deact++;const t=o.body.translation(),q=o.body.rotat
   setInst(o);}
 const BIG16=()=>.92*lvR(15),BIG21=()=>.92*lvR(20),BIG8=()=>.92*lvR(7),BIG13=()=>.92*lvR(12),BIG5=()=>.92*lvR(4),BIG11=()=>.92*lvR(10),BIG15=()=>.92*lvR(14),BIG20=()=>.92*lvR(19);   // too big for a level-10 / level-14 hole => level 11+ / 15+ item
 function creditEat(o,h){__dbg.eat++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(PMUL*(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0)));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
-  if(h===player){sfx(o.r);if(!pend.pts)pend.t=.4;pend.pts+=pv;if(o.r>30){buzz(25);shake=Math.min(8,o.r*.07);}}}
+  if(h===player){sfx(o.r);rewardsEat(o,h);if(!pend.pts)pend.t=.4;pend.pts+=pv;if(o.r>30){buzz(25);shake=Math.min(8,o.r*.07);}}}
 function nearestHole(o){let best=null,bd=1e9;for(const h of holes){if(!h.alive)continue;const d=Math.hypot(h.x-o.x,h.y-o.y)-h.r;if(d<bd){bd=d;best=h;}}return[best,bd];}
 function stepPhysics(dt){
   // move each mouth's ring of ground (teleport: no dragging of things sitting on it)
@@ -4069,7 +4089,7 @@ function syncScene(now,dt){
   starIndicator();
   // holes & labels
   const lead=rank()[0];
-  for(const h of holes){syncHole(h,now);
+  for(const h of holes){syncHole(h,now);if(state==='play'&&introT<=0)trailEmit(h,dt);
     if(state==='play'&&h.alive&&h.m){const s=toScreen(h.x,h.r*1.02,h.y-h.r*.95);
       if(s){const m=h.m,el=m.el;
         const name=h.name;if(m.nm._t!==name){m.nm.textContent=name;m.nm._t=name;}
@@ -4134,7 +4154,124 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
+/* ================= rewards: coins, skins, trails, daily challenges, sticker book, city stars ================= */
+// Everything is saved on this phone. Coins come from every round; they buy hole skins and trails.
+const SKINS={
+  classic:{name:'Classic',price:0,desc:'Your own colour'},
+  pizza:{name:'Pizza',price:150,lip:'#f2b33d',pat:'dots',p2:'#c63a2b',glow:'#ffb347'},
+  donut:{name:'Donut',price:150,lip:'#ff8fc8',pat:'sprinkles',glow:'#ff9fd8'},
+  shark:{name:'Shark',price:250,lip:'#6f8796',pat:'stripes',p2:'#c9d6de',glow:'#5fc8ff'},
+  lava:{name:'Lava',price:250,lip:'#ff5a1f',pat:'swirl',p2:'#a81500',glow:'#ff7a00',emis:'#ff3a00'},
+  rainbow:{name:'Rainbow',price:350,lip:'#ffffff',pat:'rainbow',glow:'#ffffff'},
+  blackhole:{name:'Black hole',price:400,lip:'#1b1035',pat:'stars',p2:'#ffffff',glow:'#9b5cff',emis:'#3a1a7a'},
+  gold:{name:'Gold',price:500,lip:'#f5c542',pat:'none',glow:'#ffd23f',metal:1},
+  gobble:{name:'Gobble Green',city:'town',lip:'#3cc46b',pat:'dots',p2:'#ffe14d',glow:'#7dff9f'},
+  deepdish:{name:'Deep Dish',city:'chicago',lip:'#c8742a',pat:'dots',p2:'#b3261e',glow:'#ff9b4a'},
+  bigapple:{name:'Big Apple',city:'newyork',lip:'#e0303a',pat:'dots',p2:'#3fa34d',glow:'#ff5a6a'},
+  stripes:{name:'Stars & Stripes',city:'dc',lip:'#ffffff',pat:'usflag',glow:'#5fa8ff'},
+  unionjack:{name:'Union Jack',city:'london',lip:'#ffffff',pat:'ukflag',glow:'#ff5a6a'},
+  sushi:{name:'Sushi',city:'tokyo',lip:'#1d2a22',pat:'rice',p2:'#f7f4ea',glow:'#ff8a7a'},
+};
+const TRAILS={none:{name:'No trail',price:0},sparkles:{name:'Sparkles',price:100,cols:['#fff6a8','#ffffff','#ffd23f']},bubbles:{name:'Bubbles',price:120,cols:['#bfe9ff','#e6f7ff','#8fd3ff']},
+  confetti:{name:'Confetti',price:150,cols:['#ff5a6a','#ffd23f','#5ff0a0','#5fc8ff','#ff9ff3']},hearts:{name:'Hearts',price:150,cols:['#ff5a8a','#ff9fc0','#ff2f6a']},fire:{name:'Fire',price:250,cols:['#ff7a00','#ffd23f','#ff3a00']}};
+const STICKERS=[['willis','Willis Tower'],['hancock','Hancock'],['cityhall','City Hall'],['bean','The Bean'],['buckingham','Buckingham Fountain'],['ferris','Ferris Wheel'],
+  ['empire','Empire State'],['chrysler','Chrysler Building'],['liberty','Statue of Liberty'],['capitol','The Capitol'],['wamonument','Washington Monument'],['lincoln','Lincoln Memorial'],['whitehouse','White House'],
+  ['bigben','Big Ben'],['eye','London Eye'],['towerbridge','Tower Bridge'],['stpauls',"St Paul's"],['gherkin','The Gherkin'],['shard','The Shard'],
+  ['castle','Imperial Palace'],['pagoda','Pagoda'],['torii','Torii Gate'],['tokyotower','Tokyo Tower'],['skytree','Skytree'],
+  ['rocket','Rocket'],['duckstatue','Giant Duck'],['dino','Dinosaur'],['robot','Giant Robot'],['stadium','Stadium'],['carousel','Carousel']];
+const STICK_NAME=Object.fromEntries(STICKERS);
+const EAT_GROUPS={cars:['car','taxi','cab','icecream','garbage','fire'],trees:['tree','sakura'],people:['person'],animals:['dog','cat','duck','pigeon'],buses:['bus','dbus'],benches:['bench'],boats:['speedboat','sailboat','tug','watertaxi','tourboat','yacht']};
+const GROUP_NAME={cars:'cars',trees:'trees',people:'people',animals:'animals',buses:'buses',benches:'benches',boats:'boats'};
+let SAVE={coins:0,owned:['classic'],trails:['none'],skin:'classic',trail:'none',stickers:[],stars:{},daily:null,streak:0,lastAll:''};
+try{const s=JSON.parse(localStorage.getItem('gobbleSave')||'null');if(s)SAVE=Object.assign(SAVE,s);}catch(e){}
+const saveGame=()=>{try{localStorage.setItem('gobbleSave',JSON.stringify(SAVE));}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
+function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(s.name);}return got;}
+// three challenges a day, the same for everyone on that date
+function dailyList(){const d=today();if(SAVE.daily&&SAVE.daily.date===d)return SAVE.daily.list;
+  let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;const r=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296;};
+  const gs=Object.keys(EAT_GROUPS).filter(g=>g!=='boats'),g1=gs[Math.floor(r()*gs.length)];let g2=gs[Math.floor(r()*gs.length)];if(g2===g1)g2=gs[(gs.indexOf(g1)+1)%gs.length];
+  const n={cars:25,trees:40,people:30,animals:15,buses:6,benches:20};const open=CITY_ORDER.filter(c=>cityOpen(c,false));const city=open[Math.floor(r()*open.length)];
+  const list=[{type:'eat',g:g1,n:n[g1],prog:0,coins:40},{type:'level',n:[10,12,15][Math.floor(r()*3)],prog:0,coins:40},r()<.5?{type:'eat',g:g2,n:n[g2],prog:0,coins:40}:{type:'win',city,n:1,prog:0,coins:60}];
+  SAVE.daily={date:d,list};saveGame();return list;}
+function dailyText(c){return c.type==='eat'?'Gobble '+c.n+' '+GROUP_NAME[c.g]:c.type==='level'?'Reach level '+c.n+' in one round':'Win a round in '+CITIES[c.city].name;}
+let roundNews=[];   // things to show on the end screen
+function dailyBump(type,val,amount=1){const L=dailyList();for(const c of L){if(c.done)continue;let hit=false;
+    if(c.type==='eat'&&type==='eat'&&EAT_GROUPS[c.g].includes(val)){c.prog=Math.min(c.n,c.prog+amount);hit=true;}
+    if(c.type==='level'&&type==='level'&&val>=c.n){c.prog=c.n;hit=true;}
+    if(c.type==='win'&&type==='win'&&val===c.city){c.prog=1;hit=true;}
+    if(hit&&c.prog>=c.n){c.done=true;SAVE.coins+=c.coins;roundNews.push('Daily done: '+dailyText(c)+' (+'+c.coins+' coins)');if(state==='play')toast('Daily challenge done! +'+c.coins);
+      if(L.every(x=>x.done)&&SAVE.lastAll!==SAVE.daily.date){const y=new Date(Date.now()-864e5),yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();
+        SAVE.streak=SAVE.lastAll===yd?SAVE.streak+1:1;SAVE.lastAll=SAVE.daily.date;const b=Math.min(100,20*SAVE.streak);SAVE.coins+=b;roundNews.push('All 3 dailies done! Streak '+SAVE.streak+' (+'+b+' coins)');}}}
+  saveGame();}
+// called for every thing the player gobbles
+let lastBurp=0;
+function rewardsEat(o,h){dailyBump('eat',o.k);
+  if(STICK_NAME[o.k]&&!SAVE.stickers.includes(o.k)){SAVE.stickers.push(o.k);SAVE.coins+=25;saveGame();toast('New sticker: '+STICK_NAME[o.k]+'! +25');roundNews.push('New sticker: '+STICK_NAME[o.k]+' (+25 coins)');}
+  if(o.r>h.r*.55&&o.r>14&&performance.now()-lastBurp>1500){lastBurp=performance.now();burp(o.r);}}
+function burp(size){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),v=AC.createGain(),f=AC.createBiquadFilter();o.type='sawtooth';
+  const f0=Math.max(70,160-size*.6);o.frequency.setValueAtTime(f0,t);o.frequency.linearRampToValueAtTime(f0*.62,t+.38);f.type='lowpass';f.frequency.value=520;f.Q.value=6;
+  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.22,t+.04);v.gain.setValueAtTime(.2,t+.25);v.gain.exponentialRampToValueAtTime(.001,t+.45);
+  const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=28;lg.gain.value=.12;lfo.connect(lg).connect(v.gain);
+  o.connect(f).connect(v).connect(AC.destination);o.start(t);o.stop(t+.5);lfo.start(t);lfo.stop(t+.5);}
+// end of a round: coins, city stars, dailies
+function rewardsEnd(pos,rk){const base=Math.round(player.score/(40*(PMUL||1))),bonus=[25,12,6,0][pos-1]||0,earn=Math.max(5,Math.min(150,base)+bonus);SAVE.coins+=earn;
+  let stars=0;if(!MP.on&&pos===1){const second=rk[1]?Math.max(1,rk[1].score):1,ratio=player.score/second;stars=ratio>=2?3:ratio>=1.5?2:1;
+    const was=SAVE.stars[cityId]||0;if(stars>was)SAVE.stars[cityId]=stars;dailyBump('win',cityId);}
+  dailyBump('level',player.lvl);for(const n of cityUnlockedSkins())roundNews.push('New skin unlocked: '+n+'!');saveGame();
+  return{earn,stars};}
+// skin look: a patterned rim drawn on a small canvas
+const SKIN_TEX={};
+function skinTex(id){if(SKIN_TEX[id])return SKIN_TEX[id];const s=SKINS[id],c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');
+  g.fillStyle=s.lip;g.fillRect(0,0,512,64);const R=(a,b)=>a+Math.random()*(b-a);
+  if(s.pat==='dots')for(let i=0;i<22;i++){g.fillStyle=s.p2;g.beginPath();g.arc(i*23.3+R(0,8),R(14,50),R(6,9),0,TAU);g.fill();}
+  if(s.pat==='rice')for(let i=0;i<60;i++){g.fillStyle=s.p2;g.beginPath();g.ellipse(R(0,512),R(30,64),R(3,5),R(2,3),R(0,3),0,TAU);g.fill();}
+  if(s.pat==='sprinkles')for(let i=0;i<90;i++){g.fillStyle=['#ffffff','#ffd23f','#5fc8ff','#5ff0a0','#b07cff'][i%5];g.save();g.translate(R(0,512),R(4,60));g.rotate(R(0,3));g.fillRect(-5,-1.5,10,3);g.restore();}
+  if(s.pat==='stripes')for(let i=0;i<16;i++){g.fillStyle=s.p2;g.fillRect(i*32,40,16,24);}
+  if(s.pat==='swirl')for(let i=0;i<10;i++){g.strokeStyle=s.p2;g.lineWidth=6;g.beginPath();for(let x=0;x<60;x+=4)g.lineTo(i*52+x,32+Math.sin(x*.15+i)*18);g.stroke();}
+  if(s.pat==='stars')for(let i=0;i<50;i++){g.fillStyle=s.p2;g.globalAlpha=R(.4,1);g.fillRect(R(0,512),R(0,64),2,2);}
+  if(s.pat==='rainbow'){const cs=['#ff5a6a','#ff9f1c','#ffd23f','#5ff0a0','#5fc8ff','#b07cff'];for(let i=0;i<24;i++){g.fillStyle=cs[i%6];g.fillRect(i*21.4,0,21.4,64);}}
+  if(s.pat==='usflag'){for(let i=0;i<7;i++){g.fillStyle=i%2?'#ffffff':'#c8243a';g.fillRect(0,i*9.2,512,9.2);}g.fillStyle='#1f3a8a';for(let k=0;k<4;k++)g.fillRect(k*128,0,48,64);g.fillStyle='#fff';for(let i=0;i<40;i++)g.fillRect((i%4)*128+R(4,44),R(4,60),3,3);}
+  if(s.pat==='ukflag'){g.fillStyle='#1f3a8a';g.fillRect(0,0,512,64);for(let k=0;k<4;k++){const x=k*128;g.strokeStyle='#fff';g.lineWidth=14;g.beginPath();g.moveTo(x,0);g.lineTo(x+128,64);g.moveTo(x+128,0);g.lineTo(x,64);g.stroke();
+    g.strokeStyle='#c8243a';g.lineWidth=5;g.stroke();g.fillStyle='#fff';g.fillRect(x+52,0,24,64);g.fillRect(x,22,128,20);g.fillStyle='#c8243a';g.fillRect(x+57,0,14,64);g.fillRect(x,26,128,12);}}
+  g.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;SKIN_TEX[id]=t;return t;}
+function skinLipMat(id,color){const s=SKINS[id];if(!s||!s.lip)return glossy(color,.3,.45);
+  const m=new THREE.MeshStandardMaterial({color:'#ffffff',map:skinTex(id),roughness:s.metal?.22:.32,metalness:s.metal?.85:0,envMap:beanMat().envMap,envMapIntensity:s.metal?1.1:.45});
+  if(s.emis){m.emissive=new THREE.Color(s.emis);m.emissiveIntensity=.55;}return m;}
+// trail: a little burst of bits behind a moving hole
+for(const t of Object.values(TRAILS))if(t.cols)t.c3=t.cols.map(c=>new THREE.Color(c));
+function trailEmit(h,dt){const tr=TRAILS[h.trail];if(!tr||!tr.cols||!h.alive||!dt)return;const mv=Math.hypot(h.x-(h._px??h.x),h.y-(h._py??h.y))/dt;h._px=h.x;h._py=h.y;h._tr=(h._tr||0)+dt*(mv>20?26:5);
+  while(h._tr>1){h._tr--;const a=Math.random()*TAU,r=h.r*(.9+Math.random()*.3),x=h.x+Math.cos(a)*r,y=h.y+Math.sin(a)*r,c=tr.c3[Math.floor(Math.random()*tr.c3.length)],s=Math.max(4,h.r*.14);
+    if(h.trail==='bubbles')spk(x,2,y,0,s*.9,0,c,s*1.2,1.1);else if(h.trail==='fire')spk(x,2,y,(Math.random()-.5)*6,s*1.6,(Math.random()-.5)*6,c,s,.6);
+    else if(h.trail==='confetti')spk(x,s*.5,y,(Math.random()-.5)*20,s*2,(Math.random()-.5)*20,c,s*.8,.9);else spk(x,s*.4,y,0,s*1.1,0,c,s*(h.trail==='hearts'?1.1:.8),.8);}}
+
 /* ================= menu wiring ================= */
+// ---------- the Skins / Trails / Daily / Stickers screen ----------
+let xTab='skins';
+function updCoins(){$('coinN').textContent=SAVE.coins;$('coinN2').textContent=SAVE.coins;$('xDailyDot').classList.toggle('hidden',dailyList().every(c=>c.done));}
+function openExtras(t){cityUnlockedSkins();xTab=t||xTab;$('extras').classList.remove('hidden');renderExtras();}
+function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===xTab));let h='';
+  if(xTab==='skins'){h='<p class="xnote">Win a city to get its skin for free. Others cost coins.</p><div class="xgrid">'+Object.entries(SKINS).map(([id,k])=>{const own=SAVE.owned.includes(id),on=SAVE.skin===id;
+      const pv=k.lip?`background-image:url(${skinTex(id).image.toDataURL()})`:`background:${myColor}`;
+      const btn=on?'<button disabled>In use</button>':own?`<button class="use" data-skin="${id}">Use</button>`:k.city?`<button disabled>Win ${esc(CITIES[k.city].name)}</button>`:`<button data-buy="${id}" ${SAVE.coins<k.price?'disabled':''}><span class="coin"></span>${k.price}</button>`;
+      return `<div class="xitem ${on?'on':''}"><div class="pv" style="${pv}"></div>${esc(k.name)}${btn}</div>`;}).join('')+'</div>';}
+  if(xTab==='trails'){h='<p class="xnote">A trail follows your hole around the city.</p><div class="xgrid">'+Object.entries(TRAILS).map(([id,k])=>{const own=SAVE.trails.includes(id),on=SAVE.trail===id;
+      const btn=on?'<button disabled>In use</button>':own?`<button class="use" data-trail="${id}">Use</button>`:`<button data-buyt="${id}" ${SAVE.coins<k.price?'disabled':''}><span class="coin"></span>${k.price}</button>`;
+      return `<div class="xitem ${on?'on':''}"><div class="tv">${(k.cols||[]).map(c=>`<i style="background:${c}"></i>`).join('')}</div>${esc(k.name)}${btn}</div>`;}).join('')+'</div>';}
+  if(xTab==='daily'){const L=dailyList(),n=new Date(),mid=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),hrs=Math.ceil((mid-n)/36e5);
+    h=`<p class="xnote">New challenges in ${hrs} h. Finish all 3 every day to grow your streak${SAVE.streak?' (now '+SAVE.streak+')':''}.</p>`+L.map(c=>`<div class="dch ${c.done?'done':''}">${esc(dailyText(c))}<small><span class="coin"></span>${c.coins}</small><div class="bar"><i style="width:${Math.round(c.prog/c.n*100)}%"></i></div></div>`).join('');}
+  if(xTab==='stickers'){const got=SAVE.stickers.length;h=`<p class="xnote">${got} of ${STICKERS.length} landmarks gobbled. Each new one is worth 25 coins.</p><div class="xgrid">`+STICKERS.map(([k,n])=>SAVE.stickers.includes(k)?`<div class="stk got"><b>★</b>${esc(n)}</div>`:'<div class="stk"><b>?</b>Not yet</div>').join('')+'</div>';}
+  $('xBody').innerHTML=h;}
+$('xTabs').onclick=e=>{const b=e.target.closest('button');if(b){xTab=b.dataset.t;renderExtras();}};
+$('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.skin){SAVE.skin=d.skin;}else if(d.trail){SAVE.trail=d.trail;}
+  else if(d.buy){const k=SKINS[d.buy];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.owned.push(d.buy);SAVE.skin=d.buy;chime();}
+  else if(d.buyt){const k=TRAILS[d.buyt];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.trails.push(d.buyt);SAVE.trail=d.buyt;chime();}
+  saveGame();renderExtras();};
+$('xClose').onclick=()=>{$('extras').classList.add('hidden');updCoins();};
+$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
+updCoins();
+
 const sw=$('swatches');
 COLORS.forEach((c,i)=>{const b=document.createElement('button');b.setAttribute('aria-label', ['Red','Blue','Purple','Green','Yellow','Pink','Orange'][i] + ' hole');b.className='sw'+(i?'':' on');b.style.background=c;b.onclick=()=>{myColor=c;[...sw.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');};sw.appendChild(b);});
 function optGroup(id,fn){const el=$(id);el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{el.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');fn(b.dataset.v);});}
@@ -4151,6 +4288,7 @@ function refreshMaps(){const fr=menuFriends;let firstOpen=null,lastOpen='town';
     b.classList.toggle('locked',!open);b.classList.toggle('won',beaten.has(v));b.setAttribute('aria-disabled',open?'false':'true');
     let lk=b.querySelector('.lk');if(!open){if(!lk){lk=document.createElement('i');lk.className='lk';b.appendChild(lk);}
       lk.innerHTML=LOCK_SVG+'<em>'+(fr?'Win it solo first':'Win '+shortName(CITY_ORDER[i-1])+' first')+'</em>';}else if(lk)lk.remove();
+    let st=b.querySelector('.st');const n=SAVE.stars[v]||0;if(n&&!fr){if(!st){st=document.createElement('i');st.className='st';b.appendChild(st);}st.textContent='★'.repeat(n)+'☆'.repeat(3-n);}else if(st)st.remove();
     if(open){if(!firstOpen)firstOpen=v;lastOpen=v;}});
   if(!cityOpen(cityId,fr))pickCity(lastOpen);
   $('maps').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));
@@ -4183,12 +4321,12 @@ $('back3').onclick=()=>menuStep(2);
 $('go3').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 $('nextCity').onclick=()=>{initAudio();pickCity($('nextCity').dataset.v);newGame();};
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
-$('toMenu').onclick=()=>{mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
+$('toMenu').onclick=()=>{updCoins();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
   for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();};
 function setPause(p){if(state!=='play')return;if(paused&&!p)last=performance.now();paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
 $('pause').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);
 $('restart').onclick=()=>{if(MP.on)return;paused=false;$('pausem').classList.add('hidden');initAudio();newGame();};
-$('quit').onclick=()=>{mpLeave();resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
+$('quit').onclick=()=>{updCoins();mpLeave();resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
   menuStep(1);$('menu').classList.remove('hidden');state='menu';for(const h of holes)disposeHole(h);holes=[];clearPopups();for(const el of INDS)el.style.display='none';showBest();newTown();};
 addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='play')setPause(!paused);}});
 $('mute').onclick=()=>{muted=!muted;$('mute').innerHTML=muted?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#e2584d" stroke-width="2.4" stroke-linecap="round"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#35546a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';};
@@ -4257,15 +4395,15 @@ function mpHandle(m,from){if(!MP.on||!m||typeof m!=='object')return;
 function mpAddGuest(id,m){if(MP.lobby.some(p=>p.id===id))return;if(MP.lobby.length>=MP_MAX){MP.net.to(id,{t:'full'});MP.net.kick(id);return;}
   const used=new Set(MP.lobby.map(p=>p.color));let color=COLORS.includes(m.color)&&!used.has(m.color)?m.color:COLORS.find(c=>!used.has(c));
   const name=String(m.name||'Player').trim().slice(0,12)||'Player';
-  MP.lobby.push({id,name,color});mpLobbyChanged();}
+  MP.lobby.push({id,name,color,skin:SKINS[m.skin]?m.skin:'classic',trail:TRAILS[m.trail]?m.trail:'none'});mpLobbyChanged();}
 function mpLobbyChanged(){MP.net.all({t:'lobby',players:MP.lobby});mpRenderLobby();}
 function mpGuestLeft(id){const p=MP.lobby.find(x=>x.id===id);MP.lobby=MP.lobby.filter(x=>x.id!==id);MP.table.delete(id);
   if(state==='play'){const h=holes.find(x=>x.pid===id);if(h){h.last=0;toast(h.name+' left the game');}}
   else if(p)mpLobbyChanged();}
 function mpStartRound(){if(!MP.host)return;
-  const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,bot:false}));
+  const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,skin:p.skin,trail:p.trail,bot:false}));
   if($('mpBots').checked){const used=new Set(roster.map(r=>r.color)),pool=BOTS.filter(b=>!used.has(b[1])).sort(()=>Math.random()-.5);
-    for(let i=0;roster.length<6&&i<pool.length;i++)roster.push({id:'bot'+i,name:pool[i][0],color:pool[i][1],bot:true});}
+    for(let i=0;roster.length<4&&i<pool.length;i++)roster.push({id:'bot'+i,name:pool[i][0],color:pool[i][1],bot:true});}
   const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode,winBy,timeLen,goal,pmul:PMUL,roster};
   MP.net.all(m);mpBegin(m);}
 function mpBegin(m){if(!MP.saved)MP.saved={cityId,mode,winBy,timeLen,goal,PMUL};
@@ -4302,7 +4440,7 @@ function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
     try{const q=qrcode(0,'M');q.addData(mpInviteUrl());q.make();$('mpQr').innerHTML=q.createSvgTag({cellSize:5,margin:3,scalable:true});}catch(e){$('mpQr').classList.add('hidden');}}
   $('mpStart').classList.toggle('hidden',!MP.host);$('mpBotsL').classList.toggle('hidden',!MP.host);$('mpSet').classList.toggle('hidden',!MP.host);}
 function mpWire(n){n.on('msg',mpHandle).on('leave',id=>{if(MP.host)mpGuestLeft(id);}).on('lost',()=>mpDropped('Lost the connection to the host.')).on('error',e=>console.warn('net',e));}
-function mpMe(){return{name:(($('name').value||'Me').trim().slice(0,12)||'Me'),color:myColor};}
+function mpMe(){return{name:(($('name').value||'Me').trim().slice(0,12)||'Me'),color:myColor,skin:SAVE.skin,trail:SAVE.trail};}
 $('mpHost').onclick=async()=>{const b=$('mpHost');b.disabled=true;b.textContent='Making a room…';mpErr('');
   const n=new Net();mpWire(n);
   try{await n.host();MP.net=n;MP.on=true;MP.host=true;MP.me='host';MP.lobby=[{id:'host',...mpMe()}];mpRenderLobby();mpView('room');}

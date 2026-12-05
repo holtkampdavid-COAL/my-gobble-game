@@ -66,6 +66,7 @@ footer{text-align:center;font-weight:900;font-size:13px;color:#fff;text-shadow:0
 // bg: true means the game can run as a moving background (?bg=1). With more than one, they take turns.
 const GAMES = [
   { sub: 'gobbletown', name: 'Gobble Town', about: 'Swallow the city. Play with friends.', img: 'gobbletown.png', local: 8787, bg: true },
+  { sub: 'blockparty', name: 'Block Party', about: 'Drop blocks. Clear lines. Beat your best.', img: 'blockparty.png', local: 8788 },
 ];
 const host = location.hostname.replace(/^www\./, ''), local = /^(localhost|127\.|192\.168\.|10\.)/.test(host) || !host.includes('.');
 const url = g => local ? 'http://' + location.hostname + ':' + g.local + '/' : 'https://' + g.sub + '.' + host + '/';

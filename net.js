@@ -22,10 +22,18 @@ async function iceServers() {
   try { ICE.push(await openRelay()); } catch (e) {}
   return ICE;
 }
+// When the game is served from the Gobble Town home server, phones find each other through its own
+// PeerJS service (at /peerjs) instead of the free public one.
+let OWN = null;
+export function useOwnPeerServer(path) { OWN = path; }
 async function peerOptions() {
   const config = { iceServers: await iceServers() };
   // ?peer=host:port points at a self-run PeerJS server (used for local testing)
   const custom = new URLSearchParams(location.search).get('peer');
+  if (!custom && OWN) {
+    const secure = location.protocol === 'https:';
+    return { host: location.hostname, port: +location.port || (secure ? 443 : 80), path: new URL(OWN, location.href).pathname, secure, debug: 1, config };
+  }
   if (!custom) return { debug: 1, config };
   const [host, port] = custom.split(':');
   return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 1, config };

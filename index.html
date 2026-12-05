@@ -15,12 +15,12 @@
 <script>
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=16;
+window.APP_V=17;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=16">
+<link rel="stylesheet" href="./game.css?v=17">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -55,6 +55,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
         <button class="xbtn" id="xSkins">Skins</button>
         <button class="xbtn" id="xDaily">Daily <i class="xdot hidden" id="xDailyDot"></i></button>
         <button class="xbtn" id="xStick">Stickers</button>
+        <button class="xbtn cloudonly" id="xMe">Me</button>
       </div>
       <div class="how">Drag anywhere to steer · mouse or arrow keys on a computer</div>
       <div class="how" id="best"></div>
@@ -132,7 +133,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
 <div id="extras" class="overlay hidden">
   <div class="card xcard">
     <div class="xhead"><div class="coins"><span class="coin"></span><b id="coinN2">0</b></div><button class="opt" id="xClose">Close</button></div>
-    <div class="xtabs" id="xTabs"><button data-t="skins">Skins</button><button data-t="trails">Trails</button><button data-t="daily">Daily</button><button data-t="stickers">Stickers</button></div>
+    <div class="xtabs" id="xTabs"><button data-t="skins">Skins</button><button data-t="trails">Trails</button><button data-t="daily">Daily</button><button data-t="stickers">Stickers</button><button class="cloudonly" data-t="top">Top</button><button class="cloudonly" data-t="me">Me</button></div>
     <div id="xBody"></div>
   </div>
 </div>
@@ -149,7 +150,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=16"></script>
-<script type="module" src="./game.js?v=16"></script>
+<script src="./vendor/peerjs.min.js?v=17"></script>
+<script type="module" src="./game.js?v=17"></script>
 </body>
 </html>

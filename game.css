@@ -310,3 +310,16 @@
 #rewardsBox .rwcoins small{font-weight:800;font-size:13px;color:#7a7f92}
 #rewardsBox .rwnews{font-weight:800;font-size:13px;color:#22874a;margin-top:3px}
 #menu .mapc .st{position:absolute;left:6px;top:6px;z-index:2;font-style:normal;font-size:15px;color:#ffb800;background:rgba(29,36,80,.82);border-radius:9px;padding:0 6px;letter-spacing:1px}
+/* home server only: Me + Top (hidden when the game is not served from the Gobble Town server) */
+body:not(.cloud) .cloudonly{display:none}
+body.cloud .xtabs button{font-size:12.5px;padding:8px 0}
+.xtop{border:3px solid #1d2450;border-radius:14px;background:#fff;padding:8px 12px;margin-bottom:8px;color:#1d2450;font-weight:900}
+.xtop ol{margin:4px 0 0;padding-left:22px}.xtop li{font-size:14px;margin:2px 0}.xtop li span:last-child{float:right}
+.xtop small{display:block;font-size:13px;color:#7a7f95;margin-top:2px}
+.xme{border:3px solid #1d2450;border-radius:14px;background:#fff;padding:10px 12px;margin-bottom:10px;color:#1d2450;font-weight:900;display:flex;flex-wrap:wrap;gap:8px}
+.xme b{width:100%;font-size:16px}.xme small{width:100%;font-size:13px;color:#4a5170;margin-top:-4px}
+.xme input{flex:1 1 40%;min-width:0;border:3px solid #1d2450;border-radius:11px;padding:9px 10px;font:inherit;font-size:16px;font-weight:900;color:#1d2450}
+.xme #mePin,.xme #rsPin{flex:0 0 84px;letter-spacing:3px;text-align:center}
+.xme button{width:100%;border:3px solid #1d2450;border-radius:12px;background:#ffd23f;color:#1d2450;font:inherit;font-weight:900;font-size:16px;padding:9px;box-shadow:0 3px 0 #1d2450;cursor:pointer}
+.xme button:disabled{opacity:.6}
+.xerr{color:#c0392b;font-weight:900;min-height:1em;margin:0}

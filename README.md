@@ -24,3 +24,7 @@ For local testing, run a PeerJS server and add `?peer=127.0.0.1:9000` to the URL
 Phones keep old copies of the page for a few minutes. For each release, raise the version number by one in all of these places:
 `version.json`, `window.APP_V` in `index.html`, and every `?v=` in `index.html` and in the imports at the top of `game.js`.
 An open page that finds a newer `version.json` reloads itself.
+
+## Home server (davidsbrainrotgames.com)
+
+The game can also run from a Mac that saves everyone's progress and scores and remembers returning players. See [server/README.md](server/README.md).

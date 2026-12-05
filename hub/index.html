@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2450">
+<title>David's Brainrot Games</title>
+<meta name="description" content="Free games made by David. Pick one and play on your phone.">
+<link rel="icon" href="gobbletown.png" type="image/png">
+<link rel="apple-touch-icon" href="gobbletown.png">
+<style>
+@font-face{font-family:'Lilita One';font-display:swap;src:url(lilita-one-400.woff2) format('woff2')}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% -10%,#ffe27a 0,#ffb84d 30%,#ff6f91 70%,#7b5cff 100%) fixed;color:#1d2450;
+  font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom))}
+h1{font-family:"Lilita One",sans-serif;font-weight:400;font-size:clamp(38px,11vw,64px);line-height:.95;margin:0 0 6px;text-align:center;color:#fff;
+  -webkit-text-stroke:3px #1d2450;paint-order:stroke fill;text-shadow:0 5px 0 #1d2450;letter-spacing:1px}
+.tag{text-align:center;font-weight:900;font-size:17px;margin:12px 0 26px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.game{display:block;text-decoration:none;color:inherit;background:#fffdf7;border:4px solid #1d2450;border-radius:24px;box-shadow:0 6px 0 #1d2450;overflow:hidden;
+  transition:transform .1s}
+.game:active{transform:translateY(5px);box-shadow:0 1px 0 #1d2450}
+.game img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#ffd23f}
+.game div{padding:12px 14px 14px}
+.game b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:24px;letter-spacing:.5px}
+.game small{display:block;font-weight:800;font-size:13px;color:#4a5170;margin-top:2px}
+.soon{display:flex;align-items:center;justify-content:center;min-height:150px;border:4px dashed rgba(29,36,80,.5);border-radius:24px;font-weight:900;font-size:18px;color:rgba(29,36,80,.7);text-align:center;padding:20px}
+footer{text-align:center;font-weight:800;font-size:13px;margin-top:30px;opacity:.75}
+</style>
+</head>
+<body>
+<main>
+  <h1>David's<br>Brainrot Games</h1>
+  <p class="tag">Free games. Tap one to play. Your progress is saved.</p>
+  <div class="games" id="games"></div>
+  <footer>Made by David</footer>
+</main>
+<script>
+// Each game lives on its own address: gobbletown.<this domain>. To add a game, add a line here.
+const GAMES = [
+  { sub: 'gobbletown', name: 'Gobble Town', about: 'Swallow the city. Play with friends.', img: 'gobbletown.png', local: 8787 },
+];
+const host = location.hostname.replace(/^www\./, ''), local = /^(localhost|127\.|192\.168\.|10\.)/.test(host) || !host.includes('.');
+const url = g => local ? 'http://' + location.hostname + ':' + g.local + '/' : 'https://' + g.sub + '.' + host + '/';
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+document.getElementById('games').innerHTML = GAMES.map(g =>
+  `<a class="game" href="${url(g)}"><img src="${g.img}" alt=""><div><b>${esc(g.name)}</b><small>${esc(g.about)}</small></div></a>`).join('') +
+  '<div class="soon">More games coming soon!</div>';
+</script>
+</body>
+</html>

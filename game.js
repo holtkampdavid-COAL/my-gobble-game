@@ -1,8 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=13';
+import { CanvasView, paintRoads } from './canvas-view.js?v=14';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=13';
-import qrcode from './vendor/qrcode.mjs?v=13';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=14';
+import qrcode from './vendor/qrcode.mjs?v=14';
+import { GEO } from './city-geo.js?v=14';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -294,9 +295,10 @@ function buildGraph(S){
   S.forEach((s,i)=>{s.ts=[0,1];for(const k of cells(s)){let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(i);}});
   const near=(x,y)=>grid.get(Math.floor(x/CS)*4096+Math.floor(y/CS))||[];
   // dangling ends snap onto a road that's just short of them (T-junctions)
-  for(const s of S)for(const end of[0,1]){const px=end?s.x2:s.x1,py=end?s.y2:s.y1;let joined=false,best=14,bx=0,by=0;
+  for(const s of S)for(const end of[0,1]){const px=end?s.x2:s.x1,py=end?s.y2:s.y1;let joined=false,best=s.bl&&!s.bridge?150:14,bx=0,by=0;   // a bridge's landing reaches further for a street
     let ed=CITYGEO?28:0,ex=0,ey=0;
-    for(const i of near(px,py)){const o=S[i];if(o===s)continue;
+    const cand=best>14?[...new Set([-1,0,1].flatMap(i=>[-1,0,1].flatMap(j=>near(px+i*CS,py+j*CS))))]:near(px,py);
+    for(const i of cand){const o=S[i];if(o===s)continue;
       if(Math.hypot(o.x1-px,o.y1-py)<2||Math.hypot(o.x2-px,o.y2-py)<2){joined=true;break;}
       for(const[qx,qy]of[[o.x1,o.y1],[o.x2,o.y2]]){const d=Math.hypot(qx-px,qy-py);if(d<ed){ed=d;ex=qx;ey=qy;}}
       const q=projSeg(px,py,o.x1,o.y1,o.x2,o.y2),sc=q.d-Math.max(0,(o.w||0)/2+SW+20-14);if(sc<best){best=sc;bx=q.x;by=q.y;}}
@@ -322,9 +324,10 @@ function buildGraph(S){
   link();
   if(CITYGEO)for(let pass=0;pass<24;pass++){let cut=false;
     edges=edges.filter(E=>{if(!E.bridge)return true;const A=nodes[E.a],B=nodes[E.b];
-      if(A.e.length<2||B.e.length<2){cut=true;return false;}
+      const wetEnd=N=>{if(N.e.length>=2)return false;for(let i=0;i<8;i++){const a=i/8*TAU;if(isLand(N.x+Math.cos(a)*14,N.y+Math.sin(a)*14))return false;}return true;};
+      if(wetEnd(A)||wetEnd(B)){cut=true;return false;}
       const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,o=E.w/2+18;
-      if(E.len>12){let rv=null,bd=170;for(const R of(CITYGEO.rivers||[]))for(let i=0;i<R.pts.length-1;i++){const q=projSeg(mx,my,R.pts[i][0],R.pts[i][1],R.pts[i+1][0],R.pts[i+1][1]);
+      if(E.len>12){let rv=null,bd=170;for(const R of(CITYGEO.rivers||[]).concat(CITYGEO.flow||[]))for(let i=0;i<R.pts.length-1;i++){const q=projSeg(mx,my,R.pts[i][0],R.pts[i][1],R.pts[i+1][0],R.pts[i+1][1]);
           if(q.d<bd){bd=q.d;const dx=R.pts[i+1][0]-R.pts[i][0],dy=R.pts[i+1][1]-R.pts[i][1],l=Math.hypot(dx,dy)||1;rv=[dx/l,dy/l];}}
         if(rv){if(Math.abs(rv[0]*E.ux+rv[1]*E.uy)>.8){cut=true;return false;}}   // runs along the river rather than across it
         else if(isLand(mx-E.uy*o,my+E.ux*o)!==isLand(mx+E.uy*o,my-E.ux*o)){cut=true;return false;}}
@@ -438,7 +441,7 @@ const isLand=(x,y)=>(maskAt(x,y)&3)===1, isPark=(x,y)=>maskAt(x,y)===5;
 function dedupeSegs(S){S=S.slice().sort((a,b)=>b.w-a.w);const CS=100,grid=new Map(),out=[];
   const near=(x,y)=>{const r=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=grid.get((Math.floor(x/CS)+i)*4096+Math.floor(y/CS)+j);if(l)r.push(...l);}return r;};
   const add=s=>{const L=Math.hypot(s.x2-s.x1,s.y2-s.y1);for(let t=0;t<=L;t+=CS/2){const f=Math.min(1,t/L),k=Math.floor((s.x1+(s.x2-s.x1)*f)/CS)*4096+Math.floor((s.y1+(s.y2-s.y1)*f)/CS);let l=grid.get(k);if(!l)grid.set(k,l=[]);if(!l.includes(s))l.push(s);}out.push(s);};
-  for(const s of S){if(s.bridge){add(s);continue;}const L=Math.hypot(s.x2-s.x1,s.y2-s.y1),ux=(s.x2-s.x1)/L,uy=(s.y2-s.y1)/L,n=Math.max(2,Math.ceil(L/6));let run=null;
+  for(const s of S){if(s.bridge||s.bl){add(s);continue;}const L=Math.hypot(s.x2-s.x1,s.y2-s.y1),ux=(s.x2-s.x1)/L,uy=(s.y2-s.y1)/L,n=Math.max(2,Math.ceil(L/6));let run=null;
     const push=()=>{if(run&&(run.b-run.a)*L>=14)add({...s,x1:s.x1+(s.x2-s.x1)*run.a,y1:s.y1+(s.y2-s.y1)*run.a,x2:s.x1+(s.x2-s.x1)*run.b,y2:s.y1+(s.y2-s.y1)*run.b});run=null;};
     for(let k=0;k<=n;k++){const t=k/n,x=s.x1+(s.x2-s.x1)*t,y=s.y1+(s.y2-s.y1)*t;let bad=false;
       for(const o of near(x,y)){if(o.sid===s.sid)continue;const ol=Math.hypot(o.x2-o.x1,o.y2-o.y1),d=Math.abs((o.x2-o.x1)*ux+(o.y2-o.y1)*uy)/ol;if(d<.88)continue;
@@ -448,7 +451,7 @@ function dedupeSegs(S){S=S.slice().sort((a,b)=>b.w-a.w);const CS=100,grid=new Ma
   return out;}
 function clipSegs(G){const out=[];
   for(const s of G.segs){const L=Math.hypot(s.x2-s.x1,s.y2-s.y1);if(L<1)continue;const n=Math.max(2,Math.ceil(L/6));let run=null;
-    const push=()=>{if(run&&run.wet&&!s.bridge&&(run.b-run.a)*L>(G.maxWet||140))run=null;if(run&&(run.b-run.a)*L>=(run.c?1:14))out.push({x1:s.x1+(s.x2-s.x1)*run.a,y1:s.y1+(s.y2-s.y1)*run.a,x2:s.x1+(s.x2-s.x1)*run.b,y2:s.y1+(s.y2-s.y1)*run.b,w:s.w,blvd:s.blvd,bridge:run.wet,sid:s.sid});run=null;};
+    const push=()=>{if(run&&run.wet&&!s.bridge&&(run.b-run.a)*L>(G.maxWet||140))run=null;if(run&&(run.b-run.a)*L>=(run.c?1:14))out.push({x1:s.x1+(s.x2-s.x1)*run.a,y1:s.y1+(s.y2-s.y1)*run.a,x2:s.x1+(s.x2-s.x1)*run.b,y2:s.y1+(s.y2-s.y1)*run.b,w:s.w,blvd:s.blvd,bridge:run.wet,bl:!!s.bridge,sid:s.sid});run=null;};
     for(let k=0;k<=n;k++){const t=k/n,x=s.x1+(s.x2-s.x1)*t,y=s.y1+(s.y2-s.y1)*t;
       let ok=x>-1&&y>-1&&x<W+1&&y<W+1,wet=false;
       if(ok&&s.clip&&!s.clip(x,y))ok=false;
@@ -680,13 +683,15 @@ const PW=2880,SC=W/PW;
 const scPts=P=>{for(const p of P){p[0]*=SC;p[1]*=SC;}};
 function scShape(s,seen){if(!s||seen.has(s))return;seen.add(s);if(Array.isArray(s)){scPts(s);return;}if(s.r!==undefined){s.x*=SC;s.y*=SC;s.r*=SC;if(s.r0)s.r0*=SC;return;}if(s.rr){s.x*=SC;s.y*=SC;}}
 function scalePlan(G){const seen=new Set();for(const k of['land','lakes','parks','noroad'])for(const s of G[k])scShape(s,seen);
-  for(const r of G.rivers)if(!seen.has(r.pts)){seen.add(r.pts);scPts(r.pts);}
+  for(const r of G.rivers.concat(G.flow||[]))if(!seen.has(r.pts)){seen.add(r.pts);scPts(r.pts);}
   if(G.cemetery)scShape(G.cemetery,seen);for(const L of G.landmarks){L[1]*=SC;L[2]*=SC;}for(const c of G.clusters){c.x*=SC;c.y*=SC;c.r*=SC;c.n=Math.round(c.n*SC*SC);}
   if(G.scramble)G.scramble=[G.scramble[0]*SC,G.scramble[1]*SC];const d=G.district;if(d)G.district=(x,y)=>d(x/SC,y/SC);return G;}
 // a scaled copy of the water and land so far, for plans that look at the mask while they are still being drawn
 function planMask(G){const cp=s=>Array.isArray(s)?s.map(p=>[p[0]*SC,p[1]*SC]):s.r!==undefined?{...s,x:s.x*SC,y:s.y*SC,r:s.r*SC,r0:s.r0&&s.r0*SC}:{...s,x:s.x*SC,y:s.y*SC};
   buildMask({land:G.land.map(cp),lakes:G.lakes.map(cp),parks:G.parks.map(cp),rivers:G.rivers.map(r=>({...r,pts:r.pts.map(p=>[p[0]*SC,p[1]*SC])}))});}
 const pMaskAt=(x,y)=>maskAt(x*SC,y*SC),pIsLand=(x,y)=>isLand(x*SC,y*SC);
+// turn a real latitude/longitude into plan units, for a city centred on latC,lonC at m metres per unit
+const geoLL=(latC,lonC,m)=>(lat,lon)=>[1440+(lon-lonC)*111320*Math.cos(latC*Math.PI/180)/m,1440-(lat-latC)*110950/m];
 function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noroad:[],segs:[],landmarks:[],clusters:[],styles:{}};
   // street sizes: local streets, collectors, and two-lanes-each-way arterials (boulevards get a planted median)
   G.sid=0;G.road=(P,w=46,o)=>{w=w<=36?46:w<=42?54:w<=46?66:w<=58?76:o&&o.blvd?112:96;const sid=o&&o.sid||++G.sid,k=o&&o.raw?1:SC;
@@ -698,6 +703,11 @@ function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noro
       const ph=dirU?(o.phy!==undefined?o.phy:o.ph):(o.phx!==undefined?o.phx:o.ph);for(let q=-ext+(ph!==undefined?ph:srr(0,sp));q<=ext;q+=sp,k++){const art=o.ev&&k%o.ev===(o.evo||0);
         let L=dirU?[P(-span,q),P(span,q)]:[P(q,-span),P(q,span)];L=wig(L,o.amp||0,o.amp?45:200);
         G.road(L,art?o.w2:o.w,{clip:o.clip,blvd:!!(art&&o.blvd),sid:o.sid,raw:1});}}};
+  // a bridge, stretched past both banks so it meets the streets on each side
+  G.bridge=(a,b,w=56,ext=45)=>{if(!G._pm){planMask(G);G._pm=1;}const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,dry=(x,y)=>(pMaskAt(x,y)&3)===1;
+    // walk each end out until it is on dry land, then a little further, so it always meets the streets on the bank
+    const out=(p,s)=>{let d=0;while(d<400&&!dry(p[0]+ux*s*d,p[1]+uy*s*d))d+=8;d+=ext;return[p[0]+ux*s*d,p[1]+uy*s*d];};
+    G.road([out(a,-1),out(b,1)],w,{bridge:true,free:true});};
   G.rotary=(x,y,r,w=46)=>{r+=16;G.road(closed(ell(x,y,r,r,0,28)),w,{free:true});G.noroad.push({x,y,r:r-5});G.parks.push({x,y,r:r-w/2-1});G.landmarks.push(['fountain',x,y,0]);};
   // patchwork of little grids, each at its own angle (London, Tokyo)
   G.yawAt=(x,y)=>{let b=null,bd=1e9;for(const s of G.gr||[]){const d=Math.hypot(x-s.x,y-s.y)-(s.R||1e9)*0;if(s.clip&&!s.clip(x,y))continue;if(d<bd){bd=d;b=s;}}return b?-b.a:0;};
@@ -708,144 +718,152 @@ function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noro
 const seedsIn=(n,f,x0=0,y0=0,x1=PW,y1=PW)=>{const o=[];let g=0;while(o.length<n&&g++<n*50){const x=srr(x0,x1),y=srr(y0,y1);if(f&&!f(x,y))continue;if(o.some(p=>Math.hypot(p.x-x,p.y-y)<260))continue;o.push({x,y});}return o;};
 
 const PLANS={
-  chicago(){const G=kit(11),AX=0;
-    const shore=crv([[2250,-40],[2280,300],[2330,650],[2420,900],[2445,1150],[2360,1400],[2380,1700],[2470,1950],[2420,2250],[2400,2600],[2380,2920]],5);
-    G.land.push([[-40,-40],...shore,[-40,2920]]);
-    G.land.push([[2380,975],[2770,975],[2770,1175],[2380,1175]]);                 // Navy Pier
-    G.rivers.push({pts:crv([[2520,1195],[2100,1185],[1700,1170],[1330,1180],[1300,800],[1210,400],[1150,-40]],4),w:56});
-    G.rivers.push({pts:crv([[1330,1180],[1370,1500],[1300,1900],[1150,2400],[1080,2920]],4),w:56});
-    const lsd=offs(shore,95);
-    const grant=[[1965,1235],[lineAt(lsd,1235,1)-40,1235],[lineAt(lsd,2050,1)-40,2050],[1965,2050]];
-    const lincoln=[[1860,-40],[lineAt(lsd,-40,1)-40,-40],[lineAt(lsd,520,1)-40,520],[1860,520]];
-    G.parks.push(grant,lincoln,{x:900,y:2350,r:150},{x:520,y:900,r:120});G.cemetery=lincoln;
-    G.noroad.push(grant,lincoln,{x:900,y:2350,r:140},{x:520,y:900,r:110});
+  // Chicago: real lakefront, Navy Pier and the river's main stem, North and South branches; Loop, Grant Park and Lincoln Park where they really are.
+  chicago(){const G=kit(11),AX=0,ll=geoLL(41.8885,-87.632,2.1),D=GEO.chicago;
+    for(const p of D.land)G.land.push(p.map(q=>q.slice()));
+    const mouth=[ll(41.8889,-87.6040),ll(41.8889,-87.6120),ll(41.8887,-87.6200),ll(41.8878,-87.6290),ll(41.8870,-87.6355)];
+    G.rivers.push({pts:crv([...mouth,[1210,1560],[1212,1594],[1192,1835],[1216,2031],[1249,2115],[1332,2560],[1341,2990]],3),w:52});            // main stem + South Branch
+    G.rivers.push({pts:crv([[1210,1560],[1147,1401],[1062,1252],[984,1173],[958,1010],[875,945],[754,921],[655,831],[552,804],[434,642],[402,566],[365,354],[298,-60]],3),w:48}); // North Branch
+    const lake=(x,y)=>!D.land.some(p=>pip(x,y,p));
+    let shoreAt=y=>{for(let x=2880;x>0;x-=10)if(!lake(x,y))return x;return 2880;};
+    const grant=[[1736,1640],[shoreAt(1640)-130,1640],[shoreAt(2100)-130,2100],[shoreAt(2540)-130,2540],[1736,2540]];
+    const lincoln=[[1400,-60],[shoreAt(-40)-120,-60],[shoreAt(250)-120,250],[1400,250]];
+    const union={...(([x,y])=>({x,y}))(ll(41.8840,-87.6655)),r:110},washsq={...(([x,y])=>({x,y}))(ll(41.8999,-87.6311)),r:60};
+    G.parks.push(grant,lincoln,union,washsq);G.cemetery=lincoln;
+    G.noroad.push(grant,lincoln,{...union,r:union.r-10},{...washsq,r:50});
     G.grid({x:1440,y:1440,a:AX,hw:1600,hh:1600,sx:235,sy:300,w:50,w2:66,ev:4,evo:1,phx:90,phy:60});
-    G.road(lsd,76,{blvd:true,free:true});
-    G.road([[2380,1132],[2745,1132]],40,{free:true});                                  // pier road
-    G.road([[1300,1060],[-40,-40]],58);G.road([[1350,1420],[-40,2350]],58);G.road([[1320,1900],[500,2920]],54);  // Milwaukee, Ogden, Archer
-    G.landmarks.push(['cityhall',1790,1315,0],['willis',1460,1500,0],['hancock',1880,880,0],['bean',2060,1330,0],['buckingham',2110,1720,0],['ferris',2580,1040,0,{water:1}]);
-    const loop=(x,y)=>Math.hypot((x-1750)/640,(y-1420)/470);
-    G.district=(x,y)=>{const d=loop(x,y);if(d<1)return'core';if(d<1.9||(x>1500&&y<950))return'mid';return'res';};
+    for(const l of D.lsd)G.road(l,76,{blvd:true,free:true});                                                     // Lake Shore Drive
+    G.road([ll(41.8916,-87.6110),ll(41.8916,-87.6010)],40,{free:true});                                          // Navy Pier
+    G.road([ll(41.8855,-87.6440),ll(41.9090,-87.6750)],58);G.road([ll(41.8840,-87.6470),ll(41.8700,-87.6680)],58); // Milwaukee, Ogden
+    G.road([[1736,1640],[1736,2540]],66,{blvd:true});                                                            // Michigan Ave
+    const w=ll(41.8789,-87.6340),h=ll(41.8988,-87.6250);
+    G.landmarks.push(['cityhall',...ll(41.8837,-87.6320),0],['willis',...w,0],['hancock',...h,0],['bean',...ll(41.8827,-87.6233),0],['buckingham',...ll(41.8758,-87.6189),0],['ferris',...ll(41.8917,-87.6075),0,{water:1}]);
+    const loop=(x,y)=>Math.hypot((x-1480)/300,(y-1830)/280);
+    G.district=(x,y)=>{const d=loop(x,y);if(d<1)return'core';if(d<1.9||(x>1250&&y<1560&&y>700))return'mid';return'res';};
     G.styles={core:{tint:'#d3d3cf',zone:'downtown',set:[0,4],gap:[3,8],dens:.35,ppl:2.2,tree:.08,front:[['office',3],['tower',3],['apartment',2],['shop',1],['supertall',.35]],fill:[['office',2],['tower',1.5],['tree',1],['bench',.6],['person',1],['trash',.4],['pigeon',.6]]},
       mid:{tint:'#e2d9c6',zone:'shops',set:[0,6],gap:[3,10],dens:.4,ppl:1.3,tree:.25,front:[['threeflat',5],['shop',2],['diner',1],['apartment',1.5],['gas',.4]],fill:[['tree',3],['bush',2],['ball',.5],['bike',.5],['cat',.4],['trash',.6],['threeflat',1]]},
       res:{tint:'#b5d99a',zone:'houses',set:[3,9],gap:[5,12],dens:.45,ppl:.7,tree:.45,front:[['bungalow',6],['threeflat',1.5],['house',1]],fill:[['tree',4],['bush',3],['ball',.6],['flower',.8],['cat',.4],['dog',.4],['bike',.4]]}};
-    G.ground='#d9d3c3';G.outer='#d9d3c3';return G;},
+    G.ground='#d9d3c3';G.outer='#d9d3c3'; return G;},
 
-  newyork(){const G=kit(21),ox=1150,oy=2380,cu=.485,su=.875,AX=Math.atan2(-.485,.875);
+  // New York: real Manhattan, Brooklyn/Queens and Jersey shorelines, Governors, Roosevelt and Liberty islands, real bridge spots.
+  newyork(){const G=kit(21),ll=geoLL(40.728,-73.995,3.4),D=GEO.newyork,[ox,oy]=ll(40.7033,-74.0170),cu=.485,su=.875,AX=Math.atan2(-.485,.875);
     const P=(u,v)=>[ox+u*cu+v*su,oy-u*su+v*cu],UV=(x,y)=>{const dx=x-ox,dy=y-oy;return[dx*cu-dy*su,dx*su+dy*cu];};
-    const hw=u=>u<=0?0:420*Math.min(1,Math.pow(u/450,.5));
-    const east=[],west=[];for(let u=0;u<=3600;u+=60){const j=u>0?srr(-12,12):0;east.push(P(u,hw(u)+j));west.unshift(P(u,-hw(u)+j));}
-    G.land.push(east.concat(west));
-    G.land.push([[3400,610],[700,610],[380,660],[0,790],[-500,980],[-900,1200],[-900,3200],[3400,3200]].map(p=>P(...p)));      // Brooklyn
-    G.land.push([[3400,-700],[900,-700],[400,-740],[-200,-790],[-900,-820],[-900,-3600],[3400,-3600]].map(p=>P(...p)));     // New Jersey
-    G.land.push(ell(...P(-330,-430),85,85,0,24));                                                                              // Liberty Island
-    const inMan=(x,y)=>{const[u,v]=UV(x,y);return u>-20&&Math.abs(v)<hw(u)+30;};
-    (G.gr||(G.gr=[])).push({x:ox,y:oy,a:.506,clip:inMan});const cp=[P(2250,-200),P(3700,-200),P(3700,200),P(2250,200)];G.parks.push(cp);G.noroad.push(cp);
-    for(const v of[-215,0,215])G.road([P(700,v),P(3700,v)],62,{blvd:v===0});
-    for(const s of[-1,1]){const L=[];for(let u=260;u<=3700;u+=80)L.push(P(u,s*(hw(u)-44)));G.road(L,54);}
-    for(let u=920;u<3700;u+=225)G.road([P(u,-460),P(u,460)],44,{clip:inMan});
-    G.road([P(700,-460),P(700,460)],54,{clip:inMan});
-    G.road(wig([P(640,30),P(3600,-470)],0),56,{clip:inMan});                           // Broadway
-    const dseeds=[[180,-60,.5],[420,180,-.35],[500,-200,.15]].map(([u,v,a])=>{const[x,y]=P(u,v);return{x,y,a:AX+a,sx:118,sy:128};});
-    G.patches(dseeds,{R:420,w:40,amp:9,clip:(x,y)=>{const[u]=UV(x,y);return u<720&&inMan(x,y);}});
-    for(const u of[560,860,1350])G.road([P(u,330),P(u+60,830)],54,{bridge:true});      // Brooklyn, Manhattan, Williamsburg bridges
-    const bk=(x,y)=>UV(x,y)[1]>500,nj=(x,y)=>UV(x,y)[1]<-540;
-    G.grid({...(([x,y])=>({x,y}))(P(1100,1350)),a:AX+.25,hw:1700,hh:1700,sx:175,sy:200,w:46,w2:60,ev:4,clip:bk});
-    G.grid({...(([x,y])=>({x,y}))(P(1200,-1300)),a:AX-.12,hw:1800,hh:1800,sx:180,sy:190,w:46,w2:60,ev:4,clip:nj});
-    G.landmarks.push(['empire',...P(1460,-107),AX],['chrysler',...P(1800,107),AX],['liberty',...P(-330,-430),-.6]);
-    G.clusters.push({...(([x,y])=>({x,y}))(P(1990,-150)),r:150,k:'billboard',n:16});
-    G.district=(x,y)=>{const[u,v]=UV(x,y);if(v>450)return'bk';if(v<-500)return v>-1100?'jc':'mid';
-      if(u<720)return'fidi';if(u<1250)return'mid';if(u<2200)return'fidi';return'res';};
+    const cp=p=>p.map(q=>q.slice());G.land.push(cp(D.man));for(const p of D.bq)G.land.push(cp(p));for(const p of D.nj)G.land.push(cp(p));for(const p of D.isl)G.land.push(cp(p));
+    G.flow=[D.man,...D.bq,...D.nj].map(p=>({pts:closed(p.map(q=>q.slice()))}));                                  // shore directions, so bridges keep crossing the water
+    const inMan=(x,y)=>pip(x,y,D.man),bk=(x,y)=>D.bq.some(p=>pip(x,y,p)),nj=(x,y)=>D.nj.some(p=>pip(x,y,p));
+    (G.gr||(G.gr=[])).push({x:ox,y:oy,a:.506,clip:inMan});
+    const cpk=[ll(40.7644,-73.9730),ll(40.7681,-73.9819)],up=P(1200,0);const cpp=[cpk[0],cpk[1],[cpk[1][0]+up[0]-ox,cpk[1][1]+up[1]-oy],[cpk[0][0]+up[0]-ox,cpk[0][1]+up[1]-oy]];
+    G.parks.push(cpp);G.noroad.push(cpp);
+    const wsq={...(([x,y])=>({x,y}))(ll(40.7308,-73.9973)),r:40};G.parks.push(wsq);G.noroad.push({...wsq,r:34});
+    for(const v of[-250,-34,180])G.road([P(780,v),P(3700,v)],62,{blvd:v===-34,clip:inMan});                       // avenues (5th in the middle)
+    for(let u=900;u<3700;u+=225)G.road([P(u,-900),P(u,900)],44,{clip:inMan});                                    // cross streets
+    G.road([P(780,-900),P(780,900)],54,{clip:inMan});                                                            // Houston St
+    G.road(crv([ll(40.7047,-74.0130),ll(40.7200,-74.0040),ll(40.7359,-73.9911),ll(40.7411,-73.9897),ll(40.7580,-73.9855),ll(40.7680,-73.9819)],3),56,{clip:inMan}); // Broadway
+    const dseeds=[[250,-60,.5],[480,180,-.35],[560,-260,.15],[700,350,.3]].map(([u,v,a])=>{const[x,y]=P(u,v);return{x,y,a:AX+a,sx:118,sy:128};});
+    G.patches(dseeds,{R:420,w:40,amp:9,clip:(x,y)=>UV(x,y)[0]<800&&inMan(x,y)});
+    for(const[a,b]of[[[40.7081,-74.0002],[40.7032,-73.9925]],[[40.7130,-73.9936],[40.7004,-73.9883]],[[40.7180,-73.9790],[40.7110,-73.9620]],[[40.7590,-73.9600],[40.7530,-73.9440]]])
+      G.bridge(ll(...a),ll(...b),54);                                                                          // Brooklyn, Manhattan, Williamsburg, Queensboro
+    G.grid({...(([x,y])=>({x,y}))(ll(40.7050,-73.9700)),a:AX+.25,hw:1700,hh:1700,sx:175,sy:200,w:46,w2:60,ev:4,clip:bk});
+    G.grid({...(([x,y])=>({x,y}))(ll(40.7300,-74.0500)),a:AX-.12,hw:1800,hh:1800,sx:180,sy:190,w:46,w2:60,ev:4,clip:nj});
+    G.landmarks.push(['empire',...ll(40.7484,-73.9857),AX],['chrysler',...ll(40.7516,-73.9755),AX],['liberty',...ll(40.6892,-74.0445),-.6,{water:1}]);
+    G.clusters.push({...(([x,y])=>({x,y}))(ll(40.7580,-73.9855)),r:150,k:'billboard',n:16});
+    G.district=(x,y)=>{if(bk(x,y))return'bk';if(nj(x,y))return'jc';const[u]=UV(x,y);
+      if(u<800)return'fidi';if(u<1350)return'mid';if(u<2300)return'fidi';return'res';};
     G.styles={fidi:{tint:'#d0d0cd',zone:'downtown',set:[0,2],gap:[2,5],dens:.4,ppl:2.6,tree:.05,front:[['nysetback',3],['office',2],['tower',1.5],['supertall',.4],['apartment',1.5],['tenement',1]],fill:[['office',1.5],['nysetback',1],['apartment',1],['person',2],['bench',.8],['tree',1],['cart',.4],['phone',.3],['trash',.5],['pigeon',.8]],dens:.5},
       mid:{tint:'#e0d6c4',zone:'shops',set:[0,0],gap:[1,4],dens:.35,ppl:1.8,tree:.15,front:[['tenement',5],['brownstone',1.5],['shop',1.5],['diner',.8]],fill:[['tree',2],['trash',1],['bike',.6],['cat',.3],['person',1.2],['dumpster',.4],['tenement',1],['bench',.5],['flower',.6]],dens:.5},
       res:{tint:'#e4dccb',zone:'rows',set:[0,2],gap:[1,4],dens:.4,ppl:1.2,tree:.35,front:[['brownstone',6],['tenement',1.5],['apartment',.8]],fill:[['tree',3],['bush',1.5],['bike',.5],['cat',.4],['dog',.3],['brownstone',.6]]},
       bk:{tint:'#ddd5c2',zone:'rows',set:[0,3],gap:[1,5],dens:.4,ppl:1,tree:.35,front:[['brownstone',5],['tenement',1.5],['house',.7],['shop',1],['diner',.3]],fill:[['tree',3],['bush',1.5],['ball',.4],['bike',.5],['cat',.4],['dog',.3]]},
       jc:{tint:'#d8d6d0',zone:'downtown',set:[0,4],gap:[3,8],dens:.35,ppl:1.4,tree:.15,front:[['apartment',3],['office',2],['tower',1.5],['tenement',2],['shop',1]],fill:[['tree',2],['bench',.5],['person',.6],['office',.6]]}};
-    G.ground='#dcd5c5';G.outer='#5fb6df';return G;},
+    G.ground='#dcd5c5';G.outer='#5fb6df'; return G;},
 
-  dc(){const G=kit(31);
-    const pot=crv([[470,-40],[530,450],[640,950],[760,1450],[880,1900],[1000,2350],[1100,2920]],4),ana=crv([[900,2280],[1250,2190],[1650,2090],[2050,1920],[2450,1700],[2920,1500]],4);
-    G.land.push([[-40,-40],[2920,-40],[2920,2920],[-40,2920]]);
-    G.rivers.push({pts:pot,w:270},{pts:ana,w:140});G.bridgesOnly=true;
-    G.lakes.push(ell(1150,1700,115,90,0,28));                                          // Tidal Basin
-    const potX=y=>lineAt(pot,y,1),anaY=x=>{const v=lineAt(ana,x,0);return v===null?1e9:v;};
-    const east=(x,y)=>x>potX(y)&&!(x>900&&y>anaY(x)),va=(x,y)=>x<potX(y),se=(x,y)=>x>900&&y>anaY(x);
-    const mall=[[1000,1415],[1950,1415],[1950,1585],[1000,1585]],cap=[[1950,1340],[2150,1340],[2150,1660],[1950,1660]],wh=[[1390,1170],[1570,1170],[1570,1415],[1390,1415]];
-    G.parks.push(mall,cap,wh,ell(450,1650,180,140,.3),{x:2250,y:500,r:120});
-    G.noroad.push(mall,cap,wh,ell(450,1650,170,130,.3),{x:2250,y:500,r:110});
+  // Washington DC: the real Potomac, Washington Channel, Tidal Basin and Anacostia; the Mall from the Lincoln Memorial to the Capitol.
+  dc(){const G=kit(31),ll=geoLL(38.889,-77.030,2.2),D=GEO.dc;
+    G.land.push([[-60,-60],[2940,-60],[2940,2940],[-60,2940]]);for(const p of D.water)G.lakes.push(p.map(q=>q.slice()));G.maxWet=60;G.flow=D.water.map(p=>({pts:closed(p.map(q=>q.slice()))}));
+    const anac=[[2040,2940],[2300,2690],[2550,2400],[2940,2330]];
+    const va=(x,y)=>pip(x,y,D.va),se=(x,y)=>{const v=lineAt(anac,x,0);return x>2040&&v!==null&&y>v;},east=(x,y)=>!va(x,y)&&!se(x,y);
+    const box=(n,s,w,e)=>[ll(n,w),ll(n,e),ll(s,e),ll(s,w)];
+    const mall=box(38.8915,38.8875,-77.0480,-77.0130),cap=box(38.8925,38.8865,-77.0130,-77.0050),wh=box(38.9000,38.8915,-77.0395,-77.0335),ep=box(38.8790,38.8700,-77.0340,-77.0260);
+    G.parks.push(mall,cap,wh,{...(([x,y])=>({x,y}))(ll(38.8930,-76.9988)),r:55},{...(([x,y])=>({x,y}))(ll(38.8900,-76.9902)),r:70});
+    G.noroad.push(mall,cap,wh,{...(([x,y])=>({x,y}))(ll(38.8930,-76.9988)),r:48},{...(([x,y])=>({x,y}))(ll(38.8900,-76.9902)),r:62});
     G.grid({x:1440,y:1440,a:0,hw:1600,hh:1600,sx:175,sy:175,w:50,w2:60,ev:4,ph:100,clip:east});
-    G.road([[900,1355],[2920,1355]],62,{blvd:true});G.road([[980,1645],[2920,1645]],62,{blvd:true});             // Constitution & Independence
-    G.road([[2195,1300],[2195,1700]],50);
-    G.road([[1335,1080],[1335,1355]],52);G.road([[1625,1080],[1625,1355]],52);G.road([[1335,1120],[1625,1120]],52);
-    const av=(P,w=62,o)=>G.road(P,w,Object.assign({clip:east},o||{}));
-    av([[1960,1355],[1625,1150]],66,{blvd:true});av([[1335,1120],[1020,960],[700,780]],66,{blvd:true});av([[2140,1570],[2700,1900]],62);    // Pennsylvania
-    av([[1950,1610],[1550,1880]]);av([[2920,2050],[2250,1250],[1750,1010],[1250,820],[800,500]]);                    // Maryland, Massachusetts
-    av([[1480,1160],[1250,820],[1050,-40]]);av([[1580,1170],[2100,900],[2920,520]]);av([[1530,1160],[1750,820],[1900,300]]);av([[2040,1330],[2350,850],[2700,200]]);
-    G.rotary(1250,820,62);G.rotary(1750,820,56);G.rotary(1020,960,52);
-    for(const P of[[[1000,1500],[540,1580]],[[780,830],[380,830]],[[1020,1840],[640,1930]],[[1640,1960],[1700,2300]],[[2230,1730],[2350,2010]]])G.road(P,56,{bridge:true});
-    G.grid({x:300,y:1500,a:.35,hw:1300,hh:1300,sx:210,sy:230,w:46,clip:va});
-    G.grid({x:1800,y:2500,a:-.3,hw:1000,hh:1000,sx:200,sy:210,w:46,clip:se});
-    G.landmarks.push(['capitol',2050,1500,-HP],['wamonument',1500,1500,0],['lincoln',1060,1500,HP],['whitehouse',1480,1260,0]);
-    G.district=(x,y)=>{if(va(x,y))return'va';if(se(x,y))return'res';if(x>1250&&x<2000&&y>820&&y<1400)return'core';if(x<1060&&y<1150)return'gtown';return Math.hypot(x-1650,y-1250)<760?'mid':'res';};
+    G.road([ll(38.8925,-77.0500),ll(38.8925,-76.9940)],62,{blvd:true,clip:east});G.road([ll(38.8868,-77.0460),ll(38.8868,-76.9940)],62,{blvd:true,clip:east}); // Constitution & Independence
+    const av=(a,o)=>G.road(a.map(q=>ll(...q)),62,Object.assign({clip:east},o||{}));
+    av([[38.8920,-77.0110],[38.8960,-77.0330],[38.9000,-77.0420],[38.9050,-77.0570]],{blvd:true});            // Pennsylvania Ave
+    av([[38.8990,-77.0070],[38.9030,-77.0240],[38.9097,-77.0434],[38.9200,-77.0560]]);                         // Massachusetts Ave
+    av([[38.9000,-77.0370],[38.9097,-77.0434],[38.9200,-77.0500]]);                                            // Connecticut Ave
+    av([[38.8990,-77.0340],[38.9056,-77.0300],[38.9150,-77.0150]]);                                            // New York Ave
+    av([[38.8880,-77.0120],[38.8820,-77.0250]]);av([[38.8890,-77.0050],[38.8790,-76.9870]]);                   // Maryland, Pennsylvania SE
+    av([[38.9056,-77.0365],[38.9200,-77.0365]]);av([[38.8930,-76.9988],[38.9020,-76.9988]]);                    // 16th St, 4th St NE
+    G.road([ll(38.8862,-77.0505),ll(38.8862,-77.0460),ll(38.8868,-77.0440)],56);                                // Lincoln Memorial to Independence Ave
+    for(const[a,b]of[[[38.8862,-77.0505],[38.8835,-77.0620]],[[38.8790,-77.0385],[38.8640,-77.0440]],[[38.8775,-77.0330],[38.8660,-77.0400]],[[38.8710,-77.0090],[38.8620,-77.0050]],[[38.8750,-76.9940],[38.8660,-76.9890]]])
+      G.bridge(ll(...a),ll(...b),56);                                                                          // Memorial, 14th St, Roosevelt, South Capitol, 11th St bridges
+    for(const[la,lo,r]of[[38.9097,-77.0434,58],[38.9096,-77.0297,50],[38.9056,-77.0365,50],[38.9024,-77.0500,48]])G.rotary(...ll(la,lo),r); // Dupont, Logan, Thomas, Washington circles
+    G.grid({...(([x,y])=>({x,y}))(ll(38.8700,-77.0700)),a:.35,hw:1300,hh:1300,sx:210,sy:230,w:46,clip:va});
+    G.grid({...(([x,y])=>({x,y}))(ll(38.8600,-76.9800)),a:-.3,hw:1000,hh:1000,sx:200,sy:210,w:46,clip:se});
+    G.landmarks.push(['capitol',...ll(38.8899,-77.0091),-HP],['wamonument',...ll(38.8895,-77.0353),0],['lincoln',...ll(38.8893,-77.0502),HP],['whitehouse',...ll(38.8977,-77.0365),0]);
+    const[gx,gy]=ll(38.9060,-77.0630);
+    G.district=(x,y)=>{if(va(x,y))return'va';if(se(x,y))return'res';const[cx,cy]=ll(38.8960,-77.0300);if(Math.hypot(x-gx,y-gy)<380)return'gtown';
+      if(Math.abs(x-cx)<520&&Math.abs(y-cy)<260)return'core';return Math.hypot(x-cx,y-cy)<900?'mid':'res';};
     G.styles={core:{tint:'#dedad0',zone:'downtown',set:[2,8],gap:[4,10],dens:.35,ppl:1.8,tree:.3,front:[['federal',4],['apartment',2],['shop',1.5],['diner',.4]],fill:[['tree',3],['bench',1],['person',1],['flower',1],['federal',.6]]},
       mid:{tint:'#e6dcc8',zone:'rows',set:[2,6],gap:[3,8],dens:.4,ppl:1.2,tree:.35,front:[['dcrow',5],['federal',1],['shop',1.5],['apartment',1]],fill:[['tree',3],['bush',1.5],['bike',.5],['cat',.4],['flower',.8],['bench',.6],['person',.8]],dens:.55},
       res:{tint:'#bcdba0',zone:'houses',set:[4,10],gap:[3,10],dens:.45,ppl:.8,tree:.45,front:[['dcrow',4],['house',2],['victorian',.5]],fill:[['tree',4],['bush',2],['ball',.6],['dog',.4],['cat',.4],['flower',.8]]},
       gtown:{tint:'#e4d3bd',zone:'rows',set:[0,3],gap:[2,6],dens:.4,ppl:1.2,tree:.35,front:[['dcrow',6],['shop',1],['victorian',.6]],fill:[['tree',3],['bush',1.5],['flower',1],['bike',.4]]},
       va:{tint:'#b7d897',zone:'houses',set:[8,16],gap:[6,14],dens:.45,ppl:.6,tree:.45,front:[['house',4],['bungalow',1.5],['apartment',.5]],fill:[['tree',4],['bush',2.5],['ball',.6],['dog',.4],['flower',.8]]}};
-    G.ground='#ddd6c6';G.outer='#cfe0b8';return G;},
+    G.ground='#ddd6c6';G.outer='#cfe0b8'; return G;},
 
-  london(){const G=kit(41);
-    const th=crv([[-40,1480],[300,1560],[620,1720],[900,1760],[1100,1640],[1200,1450],[1320,1280],[1550,1180],[1850,1170],[2100,1250],[2300,1400],[2500,1620],[2700,1700],[2920,1640]],5);
-    G.land.push([[-40,-40],[2920,-40],[2920,2920],[-40,2920]]);G.rivers.push({pts:th,w:120});G.bridgesOnly=true;
-    const hyde=[[280,760],[820,740],[860,1150],[300,1180]],stj=[[900,1280],[1080,1260],[1100,1360],[920,1380]];
-    G.parks.push(hyde,{x:1050,y:380,r:215},stj,{x:2350,y:2200,r:180},{x:500,y:2250,r:160});
-    G.noroad.push(hyde,{x:1050,y:380,r:209},stj,{x:2350,y:2200,r:170},{x:500,y:2250,r:150});
-    G.lakes.push(band(crv([[400,960],[560,920],[720,985]],4),44),ell(1000,1322,60,16,-.08,20));
-    planMask(G);const seeds=seedsIn(19,(x,y)=>pMaskAt(x,y)!==2).map(s=>({x:s.x,y:s.y,a:srr(-.7,.7),sx:srr(185,225),sy:srr(190,235)}));
+  // London: the real bends of the Thames, its bridges and embankments; Westminster, the City, Hyde Park and Regent's Park where they are.
+  london(){const G=kit(41),ll=geoLL(51.513,-0.125,2.7),D=GEO.london;
+    G.land.push([[-60,-60],[2940,-60],[2940,2940],[-60,2940]]);for(const p of D.water)G.lakes.push(p.map(q=>q.slice()));
+    const box=(n,s,w,e)=>[ll(n,w),ll(n,e),ll(s,e),ll(s,w)];
+    const hyde=[ll(51.5131,-0.1900),ll(51.5131,-0.1590),ll(51.5027,-0.1530),ll(51.5015,-0.1900)],green=[ll(51.5068,-0.1475),ll(51.5040,-0.1390),ll(51.5018,-0.1425),ll(51.5027,-0.1520)],stj=box(51.5048,51.5010,-0.1400,-0.1290);
+    const reg={...(([x,y])=>({x,y}))(ll(51.5300,-0.1560)),r:230};
+    G.parks.push(hyde,green,stj,reg);G.noroad.push(hyde,green,stj,{...reg,r:224});
+    G.lakes.push(band(crv([ll(51.5085,-0.1750),ll(51.5060,-0.1680),ll(51.5050,-0.1600)],4),40),ell(...ll(51.5025,-0.1340),65,15,-.1,20));   // Serpentine, St James's lake
+    planMask(G);const seeds=seedsIn(22,(x,y)=>pMaskAt(x,y)===1).map(s=>({x:s.x,y:s.y,a:srr(-.7,.7),sx:srr(185,225),sy:srr(190,235)}));
     G.patches(seeds,{R:520,w:40,amp:9,margin:10});
-    for(const s of[-1,1])G.road(offs(th,s*112),48);                                   // embankments
-    for(let i=0;i<8;i++){const a=i/8*TAU+.3;G.road(wig([[1950+Math.cos(a)*40,1040+Math.sin(a)*40],[1950+Math.cos(a)*2300,1040+Math.sin(a)*2300]],38,60),58,{bridge:true,clip:(x,y)=>pMaskAt(x,y)!==0});}
-    G.road(closed(ell(1500,1150,1180,1000,0,40,.04)),64,{bridge:true,clip:(x,y)=>pMaskAt(x,y)!==0});            // ring road
-    G.road(wig([[880,690],[1500,700],[1900,780]],10),56);                              // Oxford St
-    G.road([[880,690],[905,1240]],58);                                                // Park Lane
-    G.road(closed(ell(1050,380,229,229,0,32)),44,{free:true});                        // Outer Circle
-    for(const[x,y]of[[620,1720],[900,1760],[1180,1500],[1310,1290],[1650,1170],[1930,1190],[2470,1590]]){let b=1e9,q=null;
-      for(let i=0;i<th.length-1;i++){const p=projSeg(x,y,...th[i],...th[i+1]);if(p.d<b){b=p.d;const dx=th[i+1][0]-th[i][0],dy=th[i+1][1]-th[i][1],l=Math.hypot(dx,dy);q=[p.x,p.y,-dy/l,dx/l];}}
-      G.road([[q[0]-q[2]*125,q[1]-q[3]*125],[q[0]+q[2]*125,q[1]+q[3]*125]],52,{bridge:true});}
-    G.rotary(905,1260,56);
-    G.landmarks.push(['bigben',1090,1370,0],['eye',1340,1500,1.02],['towerbridge',2250,1360,0,{river:1}],['stpauls',1780,1010,0],['gherkin',2080,960,0],['shard',2020,1390,0]);
-    G.clusters.push({x:1250,y:1050,r:90,k:'billboard',n:6});
-    G.district=(x,y)=>Math.hypot(x-1950,y-1020)<370?'core':Math.hypot((x-1400)/950,(y-1150)/700)<1?'mid':'res';
+    for(const l of D.emb)G.road(l,48);G.flow=D.emb.map(p=>({pts:p.map(q=>q.slice())}));                                                                           // embankments
+    for(const b of D.bridges)G.bridge(b[0],b[1],52,60);
+    G.road(wig([ll(51.5131,-0.1590),ll(51.5152,-0.1418),ll(51.5163,-0.1300)],8),56);                            // Oxford St
+    G.road([ll(51.5131,-0.1590),ll(51.5027,-0.1530)],58);                                                        // Park Lane
+    G.road([ll(51.5027,-0.1530),ll(51.5100,-0.1347)],56);G.road([ll(51.5152,-0.1418),ll(51.5100,-0.1347),ll(51.5080,-0.1281)],56); // Piccadilly, Regent St
+    G.road([ll(51.5080,-0.1281),ll(51.5115,-0.1160),ll(51.5138,-0.1040),ll(51.5138,-0.0984),ll(51.5133,-0.0890)],56);            // Strand to Bank
+    G.road([ll(51.5080,-0.1281),ll(51.5010,-0.1260)],56);                                                        // Whitehall
+    G.road(closed(ell(reg.x,reg.y,244,244,0,32)),44,{free:true});                                               // Outer Circle
+    G.rotary(...ll(51.5027,-0.1530),56);
+    G.landmarks.push(['bigben',...ll(51.5007,-0.1262),0,{fit:1}],['eye',...ll(51.5033,-0.1190),1.02,{fit:1}],['towerbridge',...ll(51.5055,-0.0754),HP+.1,{water:1}],['stpauls',...ll(51.5138,-0.0984),0],['gherkin',...ll(51.5145,-0.0803),0],['shard',...ll(51.5045,-0.0865),0]);
+    G.clusters.push({...(([x,y])=>({x,y}))(ll(51.5100,-0.1347)),r:90,k:'billboard',n:6});
+    const[bx,by]=ll(51.5133,-0.0890),[wx,wy]=ll(51.5110,-0.1350);
+    G.district=(x,y)=>Math.hypot(x-bx,y-by)<380?'core':Math.hypot((x-wx)/700,(y-wy)/480)<1?'mid':'res';
     G.styles={core:{tint:'#d4d2cc',zone:'downtown',set:[0,3],gap:[2,6],dens:.35,ppl:2.2,tree:.1,front:[['office',3],['tower',2],['pub',1],['terrace',.6],['shop',1]],fill:[['office',2],['tower',1],['person',1],['bench',.5],['pigeon',.6],['tree',1]]},
       mid:{tint:'#e2dccd',zone:'shops',set:[0,3],gap:[1,5],dens:.4,ppl:1.6,tree:.25,front:[['terrace',5],['pub',2],['shop',2],['victorian',1],['apartment',.8]],fill:[['tree',3],['bush',1.5],['bike',.5],['pigeon',.5],['cat',.3],['terrace',.6]]},
       res:{tint:'#c2dca8',zone:'rows',set:[2,8],gap:[2,8],dens:.45,ppl:.9,tree:.4,front:[['terrace',4],['victorian',3],['house',1],['pub',.6]],fill:[['tree',4],['bush',2.5],['ball',.5],['cat',.4],['dog',.3],['flower',.8]]}};
-    G.ground='#dcd6c6';G.outer='#cfe0b8';return G;},
+    G.ground='#dcd6c6';G.outer='#cfe0b8'; return G;},
 
-  tokyo(){const G=kit(51),C0=[1300,1150];
-    const shore=crv([[2920,1250],[2650,1450],[2400,1650],[2200,1900],[2000,2200],[1850,2500],[1750,2920]],5);
-    G.land.push([[-40,-40],[2920,-40],...shore,[-40,2920]]);
-    G.land.push(ell(2420,2370,175,120,-.4,30));                                        // Odaiba
-    G.rivers.push({pts:crv([[2250,-40],[2190,400],[2080,800],[2040,1200],[2090,1550],[2250,1820],[2450,2020]],4),w:90});
-    G.parks.push({x:1250,y:1150,r:188});G.lakes.push({x:1250,y:1150,r:240,r0:190});G.noroad.push({x:1250,y:1150,r:252});
-    const temple=[[1790,360],[2010,360],[2010,590],[1790,590]];G.parks.push(temple,{x:880,y:1950,r:165},ell(500,1300,170,125,.3));
-    G.noroad.push(temple,{x:880,y:1950,r:155},ell(500,1300,160,115,.3));
+  // Tokyo: real Tokyo Bay shore and Sumida River; the Imperial Palace, Yamanote line loop, Shinjuku, Shibuya, Ginza, Asakusa and the towers where they are.
+  tokyo(){const G=kit(51),ll=geoLL(35.685,139.754,3.8),D=GEO.tokyo,C0=ll(35.6852,139.7528);
+    for(const p of D.land)G.land.push(p.map(q=>q.slice()));
+    G.rivers.push({pts:crv([ll(35.7400,139.8150),ll(35.7270,139.8120),ll(35.7160,139.8060),ll(35.7100,139.7990),ll(35.7060,139.7950),ll(35.6930,139.7880),ll(35.6870,139.7910),ll(35.6820,139.7900),ll(35.6760,139.7860),ll(35.6700,139.7800),ll(35.6640,139.7740),ll(35.6550,139.7720)],3),w:70}); // Sumida River
+    const pal={x:C0[0],y:C0[1]};G.parks.push({...pal,r:170});G.lakes.push({...pal,r:220,r0:172});G.noroad.push({...pal,r:232});
+    const sj=ll(35.7148,139.7967),temple=[[sj[0]-110,sj[1]-120],[sj[0]+110,sj[1]-120],[sj[0]+110,sj[1]+110],[sj[0]-110,sj[1]+110]];
+    const shiba={...(([x,y])=>({x,y}))(ll(35.6570,139.7480)),r:120},ueno=ell(...ll(35.7150,139.7730),150,120,.2),gyoen=ell(...ll(35.6852,139.7101),170,110,0),yoyogi=ell(...ll(35.6740,139.6970),150,190,.2),hibiya={...(([x,y])=>({x,y}))(ll(35.6737,139.7564)),r:65};
+    G.parks.push(temple,shiba,ueno,gyoen,yoyogi,hibiya);G.noroad.push(temple,{...shiba,r:110},ueno,gyoen,yoyogi,{...hibiya,r:58});
     const dry=(x,y)=>pMaskAt(x,y)!==0;
-    G.road(closed(ell(1250,1150,292,292,0,32)),54,{free:true});                      // around the palace moat
-    G.road(closed(ell(...C0,830,800,0,48,.035)),60,{bridge:true,clip:dry});          // Yamanote ring
-    G.road(closed(ell(...C0,1350,1300,0,56,.03)),60,{bridge:true,clip:dry});
-    for(let i=0;i<8;i++){const a=i/8*TAU+.2;G.road(wig([[1250+Math.cos(a)*292,1150+Math.sin(a)*292],[1250+Math.cos(a)*2400,1150+Math.sin(a)*2400]],25,60),62,{bridge:true,clip:dry});}
-    planMask(G);const seeds=seedsIn(26,(x,y)=>pIsLand(x,y)&&Math.hypot(x-1250,y-1150)>320).map(s=>({x:s.x,y:s.y,a:srr(-.8,.8),sx:srr(165,200),sy:srr(165,200)}));
+    G.road(closed(ell(pal.x,pal.y,252,252,0,32)),54,{free:true});                                               // around the palace moat
+    const yam=[[35.6812,139.7671],[35.6918,139.7709],[35.6984,139.7731],[35.7075,139.7745],[35.7141,139.7774],[35.7280,139.7710],[35.7360,139.7470],[35.7295,139.7109],[35.7128,139.7038],[35.6896,139.7006],[35.6830,139.7020],[35.6702,139.7027],[35.6595,139.7005],[35.6467,139.7101],[35.6300,139.7300],[35.6555,139.7570],[35.6663,139.7583],[35.6750,139.7630]].map(q=>ll(...q));
+    G.road(closed(crv(closed(yam),3)),60,{bridge:true,clip:dry});                                              // Yamanote line loop
+    for(let i=0;i<8;i++){const a=i/8*TAU+.2;G.road(wig([[pal.x+Math.cos(a)*252,pal.y+Math.sin(a)*252],[pal.x+Math.cos(a)*2600,pal.y+Math.sin(a)*2600]],25,60),62,{bridge:true,clip:dry});}
+    planMask(G);const seeds=seedsIn(26,(x,y)=>pIsLand(x,y)&&Math.hypot(x-pal.x,y-pal.y)>300).map(s=>({x:s.x,y:s.y,a:srr(-.8,.8),sx:srr(165,200),sy:srr(165,200)}));
     G.patches(seeds,{R:480,w:36,amp:5,margin:10,clip:dry});
-    G.road([[1950,2150],[2330,2330]],56,{bridge:true});                               // Rainbow Bridge
-    G.landmarks.push(['castle',1250,1150,0],['pagoda',1900,430,0],['torii',1900,548,0],['tokyotower',880,1950,0],['skytree',2420,560,0]);
-    for(const[x,y,r,n]of[[700,1650,170,14],[450,850,200,12],[1750,1550,150,8]])G.clusters.push({x,y,r,k:'billboard',n});
-    G.scramble=[700,1650];
-    const hub=(x,y,X,Y,R)=>Math.hypot(x-X,y-Y)<R;
-    G.district=(x,y)=>hub(x,y,450,850,300)||hub(x,y,1650,1150,260)?'core':hub(x,y,700,1650,260)||hub(x,y,1750,1550,220)||hub(x,y,700,350,220)||hub(x,y,1700,450,200)?'shop':'res';
+    G.landmarks.push(['castle',pal.x,pal.y,0],['pagoda',sj[0]+40,sj[1]-40,0],['torii',sj[0]+40,sj[1]+80,0],['tokyotower',...ll(35.6586,139.7454),0],['skytree',...ll(35.7101,139.8107),0]);
+    const sh=ll(35.6595,139.7005),sk=ll(35.6896,139.7006),ak=ll(35.6984,139.7731),gz=ll(35.6717,139.7650);
+    for(const[[x,y],r,n]of[[sh,170,14],[sk,200,12],[ak,140,8],[gz,140,8]])G.clusters.push({x,y,r,k:'billboard',n});
+    G.scramble=sh;
+    const hub=(x,y,[X,Y],R)=>Math.hypot(x-X,y-Y)<R,ts=ll(35.6812,139.7671),ik=ll(35.7295,139.7109),rp=ll(35.6628,139.7310),as=ll(35.7120,139.7950);
+    G.district=(x,y)=>hub(x,y,sk,320)||hub(x,y,ts,280)?'core':hub(x,y,sh,280)||hub(x,y,gz,240)||hub(x,y,ak,220)||hub(x,y,ik,240)||hub(x,y,rp,200)||hub(x,y,as,200)?'shop':'res';
     G.styles={core:{tint:'#d2d3d4',zone:'downtown',set:[0,3],gap:[2,6],dens:.4,ppl:2.6,tree:.08,front:[['office',3],['tower',3],['supertall',.5],['tkapt',1.5],['pencil',1.5]],fill:[['office',2],['tower',1],['person',1],['vending',.5],['tree',1],['bike',.5]]},
       shop:{tint:'#dedbd5',zone:'shops',set:[0,1],gap:[0,3],dens:.4,ppl:2.4,tree:.08,front:[['pencil',5],['konbini',2],['tkapt',2],['shop',1],['diner',.5]],fill:[['pencil',1.5],['vending',1],['bike',1],['person',.8],['tree',.6],['tkapt',.6]]},
       res:{tint:'#d9dccb',zone:'houses',set:[0,4],gap:[1,5],dens:.55,ppl:.9,tree:.2,front:[['jhouse',6],['tkapt',1.5],['konbini',.8],['pencil',1]],fill:[['jhouse',2.5],['tree',2],['bush',1.2],['vending',.6],['bike',.8],['cat',.4]]}};
-    G.ground='#dcd8cc';G.outer='#cfd6c4';return G;},
+    G.ground='#dcd8cc';G.outer='#cfd6c4'; return G;},
 };
 
 /* ---------- painting a natural city ---------- */
@@ -3525,7 +3543,7 @@ function newGame(){
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
   player.human=true;player.pid=MP.on?MP.me:'me';holes.push(player);
   if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;if(!own){h.net=true;h.buf=[];}holes.push(h);}}
-  else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,5);
+  else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
   for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
   // Every phone knows the same starting positions, even before its first network update.
   if(MP.on)withSeed(MP.seed,()=>{for(const r of MP.roster)spawn(holes.find(h=>h.pid===r.id));});
@@ -4265,7 +4283,7 @@ function mpGuestLeft(id){const p=MP.lobby.find(x=>x.id===id);MP.lobby=MP.lobby.f
 function mpStartRound(){if(!MP.host)return;
   const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,bot:false}));
   if($('mpBots').checked){const used=new Set(roster.map(r=>r.color)),pool=BOTS.filter(b=>!used.has(b[1])).sort(()=>Math.random()-.5);
-    for(let i=0;roster.length<6&&i<pool.length;i++)roster.push({id:'bot'+i,name:pool[i][0],color:pool[i][1],bot:true});}
+    for(let i=0;roster.length<4&&i<pool.length;i++)roster.push({id:'bot'+i,name:pool[i][0],color:pool[i][1],bot:true});}
   const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode,winBy,timeLen,goal,pmul:PMUL,roster};
   MP.net.all(m);mpBegin(m);}
 function mpBegin(m){if(!MP.saved)MP.saved={cityId,mode,winBy,timeLen,goal,PMUL};

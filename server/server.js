@@ -256,6 +256,67 @@ app.post('/api/restore', (req, res) => {
   res.json(Object.assign({ token }, publicPlayer(q.byId.get(p.id))));
 });
 
+/* ---------------- Multiplayer lobby: tap Multiplayer, get matched with whoever else is waiting ----------------
+   Lobbies hold up to 4 players and live only in memory. The first player in a lobby hosts the game room
+   (the same PeerJS room "Play with friends" uses) and tells the server its code; everyone else joins that code.
+   Once 2 players are in, a 20 second countdown starts (3 seconds when the lobby is full); then the host starts
+   the round and computer players fill any open spots. Phones check in every couple of seconds; a phone that
+   stops checking in drops out, and if it was the host the next player takes over. */
+const MM_MAX = 4, MM_WAIT = 20000, MM_FULL_WAIT = 3000, MM_STALE = 7000;
+const lobbies = new Map();
+let lobbyN = 0;
+function mmPrune(L) {
+  const t = now();
+  L.members = L.members.filter(m => t - m.seen < MM_STALE);
+  if (!L.members.length) { lobbies.delete(L.id); return null; }
+  if (!L.members.some(m => m.pid === L.host)) { L.host = L.members[0].pid; L.code = null; }   // host left: next one hosts a new room
+  if (L.members.length < 2) L.startAt = null;
+  else if (!L.startAt) L.startAt = t + MM_WAIT;
+  if (L.members.length >= MM_MAX) L.startAt = Math.min(L.startAt, t + MM_FULL_WAIT);
+  return L;
+}
+function mmView(L, pid) {
+  return { lobby: L.id, host: L.host === pid, code: L.code, startIn: L.startAt ? Math.max(0, L.startAt - now()) : null, max: MM_MAX,
+    players: L.members.map(m => ({ name: m.name, color: m.color, you: m.pid === pid, host: m.pid === L.host })) };
+}
+function mmFind(pid) { for (const L of lobbies.values()) if (L.members.some(m => m.pid === pid)) return L; return null; }
+setInterval(() => { for (const L of [...lobbies.values()]) mmPrune(L); }, 5000).unref();
+
+app.post('/api/mm/join', (req, res) => {
+  const p = auth(req, res); if (!p) return;
+  const b = req.body || {}, name = cleanName(b.name) || p.claim_name || 'Player', color = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#e74c3c';
+  let L = mmFind(p.id);
+  if (L) { const m = L.members.find(x => x.pid === p.id); m.seen = now(); m.name = badName(name) ? 'Player' : name; m.color = color; }
+  else {
+    for (const c of lobbies.values()) if (!c.started && mmPrune(c) && c.members.length < MM_MAX) { L = c; break; }
+    if (!L) { L = { id: 'L' + (++lobbyN), members: [], host: p.id, code: null, startAt: null, started: false }; lobbies.set(L.id, L); }
+    L.members.push({ pid: p.id, name: badName(name) ? 'Player' : name, color, seen: now() });
+  }
+  res.json(mmView(mmPrune(L), p.id));
+});
+app.post('/api/mm/poll', (req, res) => {
+  const p = auth(req, res); if (!p) return;
+  const L = lobbies.get(String((req.body || {}).lobby || ''));
+  const m = L && L.members.find(x => x.pid === p.id);
+  if (!m) return res.json({ gone: true });
+  m.seen = now();
+  const b = req.body || {};
+  if (L.host === p.id && typeof b.code === 'string' && /^[A-Z]{4}$/.test(b.code)) L.code = b.code;   // the host's game room
+  if (L.host === p.id && b.started) { L.started = true; lobbies.delete(L.id); return res.json({ started: true }); }
+  const v = mmPrune(L); res.json(v ? mmView(v, p.id) : { gone: true });
+});
+app.post('/api/mm/leave', (req, res) => {
+  const p = auth(req, res); if (!p) return;
+  const L = mmFind(p.id);
+  if (L) { L.members = L.members.filter(m => m.pid !== p.id); mmPrune(L); }
+  res.json({ ok: true });
+});
+// for the start screen: how many people are waiting in a lobby right now
+app.get('/api/mm/status', (req, res) => {
+  let waiting = 0; for (const L of [...lobbies.values()]) { const v = !L.started && mmPrune(L); if (v) waiting += v.members.length; }
+  res.json({ waiting });
+});
+
 /* ---------------- the game files ---------------- */
 // Only the game itself is served, never the server folder, the git folder or the data.
 const BLOCK = /^\/(server|\.git|node_modules|data|backups|logs)(\/|$)|\/\.[^/]/i;

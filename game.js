@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=22';
+import { CanvasView, paintRoads } from './canvas-view.js?v=23';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=22';
-import { Cloud } from './cloud.js?v=22';
-import qrcode from './vendor/qrcode.mjs?v=22';
-import { GEO } from './city-geo.js?v=22';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=23';
+import { Cloud } from './cloud.js?v=23';
+import qrcode from './vendor/qrcode.mjs?v=23';
+import { GEO } from './city-geo.js?v=23';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4220,7 +4220,7 @@ function boardName(now){if(!Cloud.on)return;clearTimeout(nameT);nameT=setTimeout
     .catch(e=>{el.className='namemsg bad';el.textContent=e.message;});},now?0:700);}
 $('name').addEventListener('input',()=>boardName());
 $('dice').addEventListener('click',()=>boardName(true));
-if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();boardName(true);
+if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();boardName(true);$('mpBtn').textContent='Multiplayer';qmBanner();
   document.body.classList.add('cloud');cloudApply(p);});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
 function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(s.name);}return got;}
@@ -4371,13 +4371,16 @@ let menuFriends=false,physReady=false;
 function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;if(+n===3)refreshMaps();
   $('go3').disabled=!physReady&&!menuFriends;$('go3').textContent=menuFriends?'OK!':physReady?'OK!':'Loading…';}
 $('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
-$('mpBtn').onclick=()=>{initAudio();menuFriends=true;menuStep(2);};
-$('back2').onclick=()=>menuStep(1);
+const QM={on:false,lobby:null,timer:0,view:null,busy:false,startAt:0,lastJoin:'',going:false,pending:false};
+$('mpBtn').onclick=()=>{initAudio();menuFriends=true;
+  if(Cloud.on){if(nameOk()){qmStart();return;}QM.pending=true;}   // home server: straight into the lobby (after a name)
+  menuStep(2);};
+$('back2').onclick=()=>{QM.pending=false;menuStep(1);};
 // everyone types a name before playing (it is their name on the champions board)
 const nameOk=()=>{const n=$('name').value.trim();return n.length>=2&&n.toLowerCase()!=='me';};
 function needName(){const el=$('nameMsg'),i=$('name');el.className='namemsg bad';el.textContent='Type your name first (at least 2 letters).';
   i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
-$('next2').onclick=()=>{if(!nameOk())return needName();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);menuStep(3);};
+$('next2').onclick=()=>{if(!nameOk())return needName();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}menuStep(3);};
 $('back3').onclick=()=>menuStep(2);
 $('go3').onclick=()=>{if(!nameOk()){menuStep(2);return needName();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 $('nextCity').onclick=()=>{initAudio();pickCity($('nextCity').dataset.v);newGame();};
@@ -4472,6 +4475,7 @@ function mpBegin(m){if(!MP.saved)MP.saved={cityId,mode,winBy,timeLen,goal,PMUL};
   timeLen=+m.timeLen||120;goal=+m.goal||1050;PMUL=+m.pmul||1;MP.seed=m.seed>>>0;MP.roster=m.roster;MP.table.clear();MP.sendT=0;MP.starGone=0;
   if(!MP.roster.some(r=>r.id===MP.me))return;
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(QM.on)qmStop(false);
   $('mp').classList.add('hidden');$('menu').classList.add('hidden');initAudio();newGame();}
 function mpOverButtons(){const a=$('again'),b=$('toMenu');
   if(MP.on){a.disabled=!MP.host;a.textContent=MP.host?'NEXT ROUND':'Waiting for host…';b.textContent='Leave game';}
@@ -4482,6 +4486,7 @@ function mpLeave(){if(!MP.net)return;const n=MP.net;MP.net=null;
   if(MP.saved){({cityId,mode,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")newTown();}
   $('restart').classList.remove('hidden');mpOverButtons();}
 function mpDropped(msg){if(!MP.on)return;mpLeave();
+  if(QM.on&&state==='menu')return;   // in the lobby: the server hands out the next room
   if(state!=='menu'){$('over').classList.add('hidden');$('quit').onclick();}
   mpOpen();mpErr(msg);}
 function mpErr(t){$('mpErr').textContent=t||'';}
@@ -4517,6 +4522,57 @@ $('mpCode').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter
 $('mpStart').onclick=()=>{initAudio();mpStartRound();};
 $('mpShare').onclick=mpShareInvite;
 $('mpBack').onclick=()=>{mpLeave();$('mp').classList.add('hidden');};
+
+/* ---------- Multiplayer lobby (home server only) ----------
+   Tap Multiplayer and you're put in a lobby with whoever else is waiting (up to 4). The first player hosts the
+   room like "Play with friends" does; the others join it automatically. With 2 or more, a countdown starts and
+   the round begins on its own, with computer players filling open spots. The server keeps the lobby list
+   (/api/mm/*), and the start screen shows how many people are waiting. */
+function qmShow(t){$('qmStatus').textContent=t;}
+function qmStart(){if(!Cloud.on||QM.on)return;initAudio();
+  if(!cityOpen(cityId,true))pickCity('town');
+  QM.on=true;QM.lobby=null;QM.view=null;QM.going=false;QM.lastJoin='';$('qmErr').textContent='';
+  $('qmGo').classList.add('hidden');qmShow('Finding players…');$('qmList').innerHTML='';$('qm').classList.remove('hidden');
+  Cloud.mmJoin(mpMe().name,myColor).then(qmUpdate).catch(e=>{$('qmErr').textContent=e.message;});
+  clearInterval(QM.timer);QM.timer=setInterval(qmPoll,1500);}
+function qmStop(leave){QM.on=false;clearInterval(QM.timer);$('qm').classList.add('hidden');if(leave){Cloud.mmLeave();mpLeave();}}
+function qmPoll(){if(!QM.on||!QM.lobby||QM.busy)return;
+  const extra={};if(MP.on&&MP.host&&MP.net)extra.code=MP.net.code;
+  Cloud.mmPoll(QM.lobby,extra).then(qmUpdate).catch(()=>{});}
+function qmUpdate(v){if(!QM.on||!v||QM.going)return;
+  if(v.gone){Cloud.mmJoin(mpMe().name,myColor).then(qmUpdate).catch(()=>{});return;}   // dropped out: get back in line
+  QM.view=v;QM.lobby=v.lobby;
+  QM.startAt=v.startIn!=null?performance.now()+v.startIn:0;
+  // the host makes the game room; everyone else joins it
+  if(v.host&&!(MP.on&&MP.host)&&!QM.busy){QM.busy=true;if(MP.on)mpLeave();const n=new Net();mpWire(n);
+    n.host().then(()=>{MP.net=n;MP.on=true;MP.host=true;MP.me='host';MP.lobby=[{id:'host',...mpMe()}];QM.busy=false;qmPoll();})
+      .catch(()=>{n.close();QM.busy=false;$('qmErr').textContent='Could not make a game room. Check the internet connection.';});}
+  else if(!v.host&&v.code&&v.code!==QM.lastJoin&&!QM.busy){QM.busy=true;QM.lastJoin=v.code;if(MP.on)mpLeave();const n=new Net();mpWire(n);
+    n.join(v.code).then(id=>{MP.net=n;MP.on=true;MP.host=false;MP.me=id;MP.lobby=[];n.toHost({t:'hello',...mpMe()});QM.busy=false;})
+      .catch(()=>{n.close();QM.busy=false;QM.lastJoin='';});}
+  qmRender();}
+function qmRender(){const v=QM.view;if(!v)return;
+  $('qmList').innerHTML=v.players.map(p=>`<div class="${p.you?'me':''}"><span><span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}</span><span>${p.you?'you':p.host?'host':''}</span></div>`).join('')+
+    Array.from({length:v.max-v.players.length},()=>'<div class="empty"><span>Looking for players…</span></div>').join('');
+  const n=v.players.length,left=QM.startAt?Math.max(0,Math.ceil((QM.startAt-performance.now())/1000)):null;
+  qmShow(n<2?'Waiting for more players…':left>0?'Starting in '+left+'…':'Starting!');
+  $('qmGo').classList.toggle('hidden',!(v.host&&MP.on&&MP.host));
+  $('qmNote').textContent=v.host?'Open spots are filled with computer players.':'The game starts by itself. Get ready!';
+  // the host starts the round when the countdown ends (giving everyone's phone a moment to connect)
+  if(v.host&&MP.on&&MP.host&&n>=2&&left===0&&!QM.going){const ready=MP.lobby.length>=n;
+    if(ready||performance.now()-QM.startAt>6000)qmGo();}}
+function qmGo(){if(!(MP.on&&MP.host)||QM.going)return;QM.going=true;$('mpBots').checked=true;
+  Cloud.mmPoll(QM.lobby,{started:true}).catch(()=>{});mpStartRound();}
+setInterval(()=>{if(QM.on)qmRender();},500);
+$('qmGo').onclick=()=>qmGo();
+$('qmBack').onclick=()=>qmStop(true);
+$('qmFriend').onclick=()=>{qmStop(true);mpOpen();};
+// start screen: "N players want to play!" while someone is waiting in a lobby
+function qmBanner(){if(!Cloud.on||QM.on||state!=='menu'||$('menu').classList.contains('hidden'))return;
+  Cloud.mmStatus().then(r=>{const n=r.waiting|0,b=$('qmBanner');b.classList.toggle('hidden',!n);
+    $('qmBannerT').textContent=n===1?'1 player wants to play!':n+' players want to play!';}).catch(()=>{});}
+setInterval(qmBanner,5000);
+$('qmBanner').onclick=()=>$('mpBtn').onclick();
 addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
 {const j=new URLSearchParams(location.search).get('join');if(j&&!BG)mpOpen(j);}
 

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=21';
+import { CanvasView, paintRoads } from './canvas-view.js?v=22';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=21';
-import { Cloud } from './cloud.js?v=21';
-import qrcode from './vendor/qrcode.mjs?v=21';
-import { GEO } from './city-geo.js?v=21';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=22';
+import { Cloud } from './cloud.js?v=22';
+import qrcode from './vendor/qrcode.mjs?v=22';
+import { GEO } from './city-geo.js?v=22';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4299,7 +4299,7 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
     h=`<p class="xnote">New challenges in ${hrs} h. Finish all 3 every day to grow your streak${SAVE.streak?' (now '+SAVE.streak+')':''}.</p>`+L.map(c=>`<div class="dch ${c.done?'done':''}">${esc(dailyText(c))}<small><span class="coin"></span>${c.coins}</small><div class="bar"><i style="width:${Math.round(c.prog/c.n*100)}%"></i></div></div>`).join('');}
   if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best round in each city (without a points boost).</p><div id="xTop">Loading…</div>';
     Cloud.leaders().then(L=>{const el=$('xChamps');if(!el)return;const P=L.points;
-      el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Save your name in Me to get on the board!</small>'}
+      el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
         <div class="how2">#1 gets the game named after them. Points: city won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;}).catch(()=>{});
     Cloud.top().then(t=>{const el=$('xTop');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');})
       .catch(e=>{const el=$('xTop');if(el)el.textContent='Could not load scores right now.';});}
@@ -4326,7 +4326,7 @@ $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)retu
   else if(d.buyt){const k=TRAILS[d.buyt];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.trails.push(d.buyt);SAVE.trail=d.buyt;chime();}
   saveGame();renderExtras();};
 $('xClose').onclick=()=>{$('extras').classList.add('hidden');updCoins();};
-$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
+$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xTop').onclick=()=>{initAudio();openExtras('top');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
 updCoins();
 
 const sw=$('swatches');

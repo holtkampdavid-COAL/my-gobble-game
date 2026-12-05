@@ -339,3 +339,4 @@ html.bgmode,html.bgmode body{pointer-events:none}
 body:not(.cloud) #menu .namemsg{display:none}
 #menu #name.shake{animation:nshake .4s}@keyframes nshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 body:not(.cloud) #menu .namemsg.bad{display:block}
+#menu .xbtn.xlead{background:#ffd23f}

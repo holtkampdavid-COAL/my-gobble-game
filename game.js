@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=12';
+import { CanvasView, paintRoads } from './canvas-view.js?v=13';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=12';
-import qrcode from './vendor/qrcode.mjs?v=12';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=13';
+import qrcode from './vendor/qrcode.mjs?v=13';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -15,7 +15,7 @@ function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,gg=n>>8&255,
 function hash(a,b,s=0){const n=Math.sin(a*127.1+b*311.7+s*74.7)*43758.5453123;return n-Math.floor(n);}
 
 /* ================= world rules (same as 2D) ================= */
-const BLOCK=320,ROAD=80,N=10,W=N*BLOCK+(N+1)*ROAD,R0=16,RMAX=170,G=0.11;
+const BLOCK=320,ROAD=80,N=8,W=N*BLOCK+(N+1)*ROAD,R0=16,RMAX=170,G=0.11;
 const T={
   cone:{w:10,d:10,h:14,pts:1}, hydrant:{w:10,d:10,h:14,pts:1}, trash:{w:14,d:14,h:16,pts:2},
   ball:{w:12,d:12,h:12,pts:1}, duck:{w:12,d:12,h:12,pts:2}, mailbox:{w:12,d:12,h:18,pts:2},
@@ -674,7 +674,7 @@ const band=(P,w)=>offs(P,w/2).concat(offs(P,-w/2).reverse());
 function lineAt(P,v,axis){// value of the other coordinate where a polyline crosses axis value v (axis 0: given x find y)
   for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if((a[axis]-v)*(b[axis]-v)<=0&&a[axis]!==b[axis]){const t=(v-a[axis])/(b[axis]-a[axis]);return a[1-axis]+(b[1-axis]-a[1-axis])*t;}}
   return null;}
-// Each real city is drawn in a 2880-wide plan; the map is now bigger (twice the area), so plan shapes are scaled up by SC
+// Each real city is drawn in a 2880-wide plan; the map is now bigger (about 1.3x the area), so plan shapes are scaled up by SC
 // while street spacing stays the same: that gives more blocks rather than bigger ones.
 const PW=2880,SC=W/PW;
 const scPts=P=>{for(const p of P){p[0]*=SC;p[1]*=SC;}};
@@ -3664,7 +3664,7 @@ function think(b){
     if(!(b.starT>0)&&((h.r>b.r*1.15&&d<h.r+230)||(h.starT>0&&d<h.r+420))){fx-=dx/d*(h.r+230-d);fy-=dy/d*(h.r+230-d);}
     else if(b.r>h.r*1.15&&!(h.starT>0)&&d<340&&!(mode==='easy'&&h.human)){const s=(30+h.r)/(d+40);if(s>bestS){bestS=s;bestT=h;}}}
   if(fx||fy){const m=Math.hypot(fx,fy);b.dx=fx/m;b.dy=fy/m;b.target=null;return;}
-  if(STAR&&STAR.age>(mode==='easy'?5:0)){const d=Math.hypot(STAR.x-b.x,STAR.y-b.y);if(d<1300&&Math.random()<(mode==='easy'?.6:.9)){b.target={x:STAR.x,y:STAR.y};return;}}
+  if(STAR&&STAR.age>(mode==='easy'?5:2)){const d=Math.hypot(STAR.x-b.x,STAR.y-b.y);if(d<1300&&Math.random()<(mode==='easy'?.6:.9)){b.target={x:STAR.x,y:STAR.y};return;}}
   if(bestT&&Math.random()<(mode==='easy'?.6:.85)){b.target=bestT;return;}
   // head for the richest nearby patch of food it can actually swallow (value-weighted centroid of a grid cell)
   const lim=b.rTo*.9,cs=Math.max(44,b.r*1.7),cells=new Map(),b5=BIG5(),b11=BIG11(),b15=BIG15(),b20=BIG20(),b8=BIG8(),b13=BIG13(),b21=BIG21(),b16=BIG16();

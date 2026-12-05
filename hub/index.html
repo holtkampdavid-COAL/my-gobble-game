@@ -10,47 +10,101 @@
 <link rel="apple-touch-icon" href="gobbletown.png">
 <style>
 @font-face{font-family:'Lilita One';font-display:swap;src:url(lilita-one-400.woff2) format('woff2')}
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% -10%,#ffe27a 0,#ffb84d 30%,#ff6f91 70%,#7b5cff 100%) fixed;color:#1d2450;
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%;color:#1d2450;background:#2b3140;
   font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:720px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom))}
-h1{font-family:"Lilita One",sans-serif;font-weight:400;font-size:clamp(38px,11vw,64px);line-height:.95;margin:0 0 6px;text-align:center;color:#fff;
-  -webkit-text-stroke:3px #1d2450;paint-order:stroke fill;text-shadow:0 5px 0 #1d2450;letter-spacing:1px}
-.tag{text-align:center;font-weight:900;font-size:17px;margin:12px 0 26px}
-.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
-.game{display:block;text-decoration:none;color:inherit;background:#fffdf7;border:4px solid #1d2450;border-radius:24px;box-shadow:0 6px 0 #1d2450;overflow:hidden;
-  transition:transform .1s}
-.game:active{transform:translateY(5px);box-shadow:0 1px 0 #1d2450}
-.game img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#ffd23f}
-.game div{padding:12px 14px 14px}
-.game b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:24px;letter-spacing:.5px}
-.game small{display:block;font-weight:800;font-size:13px;color:#4a5170;margin-top:2px}
-.soon{display:flex;align-items:center;justify-content:center;min-height:150px;border:4px dashed rgba(29,36,80,.5);border-radius:24px;font-weight:900;font-size:18px;color:rgba(29,36,80,.7);text-align:center;padding:20px}
-footer{text-align:center;font-weight:800;font-size:13px;margin-top:30px;opacity:.75}
+/* The live city: a game running with no buttons (?bg=1), over a still picture that shows while it loads. */
+#bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:url(city.webp) center/cover}
+#bg iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity 1.2s;pointer-events:none}
+#bg iframe.on{opacity:1}
+#shade{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(20,26,60,.18) 0,rgba(20,26,60,0) 35%,rgba(20,26,60,0) 60%,rgba(20,26,60,.5) 100%)}
+main{position:relative;z-index:2;max-width:460px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center}
+.mascots{display:flex;gap:4px;margin-bottom:-22px;z-index:1}
+.mascots img{width:84px;height:84px;filter:drop-shadow(0 6px 8px rgba(10,16,40,.4));animation:bob 2.2s ease-in-out infinite}
+.mascots img:nth-child(2){width:112px;height:112px;animation-delay:-.7s}
+.mascots img:nth-child(3){animation-delay:-1.4s}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-10px) rotate(4deg)}}
+h1{margin:0;font-family:"Lilita One",sans-serif;font-weight:400;line-height:.86;transform:rotate(-3deg);z-index:2}
+h1 small{display:block;font-size:26px;color:#fff;-webkit-text-stroke:2px #1d2450;paint-order:stroke fill;text-shadow:0 3px 0 #1d2450}
+h1 span{display:block;font-size:clamp(50px,15vw,74px);color:#ffd23f;-webkit-text-stroke:4px #1d2450;paint-order:stroke fill;text-shadow:0 6px 0 #1d2450}
+h1 span+span{color:#ff5a6a}
+.tag{background:rgba(29,36,80,.88);color:#fff;font-weight:800;font-size:14px;padding:7px 14px;border-radius:99px;margin:12px 0 0}
+.card{display:block;text-decoration:none;color:inherit;background:rgba(255,253,247,.95);border:4px solid #1d2450;border-radius:26px;box-shadow:0 6px 0 #1d2450;overflow:hidden}
+a.card:active{transform:translateY(5px);box-shadow:0 1px 0 #1d2450}
+.feat{display:flex;gap:12px;padding:12px;align-items:center}
+.feat img{width:92px;height:92px;border-radius:20px;border:3px solid #1d2450;flex:none}
+.feat b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:27px;line-height:1}
+.feat small{display:block;font-weight:800;font-size:13px;color:#4a5170;margin-top:4px}
+.crown{display:inline-flex;align-items:center;gap:5px;margin-top:7px;background:#ffd23f;border:2px solid #1d2450;border-radius:99px;padding:3px 10px;font-weight:900;font-size:12px}
+.crown:empty{display:none}
+.play{display:block;text-align:center;text-decoration:none;font-family:"Lilita One",sans-serif;font-size:34px;letter-spacing:1px;color:#fff;
+  background:linear-gradient(#3fe08a,#16b45f);border:4px solid #1d2450;border-radius:22px;box-shadow:0 6px 0 #0d6b3a,0 6px 0 4px #1d2450;padding:10px;
+  -webkit-text-stroke:2px #1d2450;paint-order:stroke fill;animation:pulse 1.6s ease-in-out infinite}
+.play:active{transform:translateY(5px);box-shadow:0 1px 0 #0d6b3a,0 1px 0 4px #1d2450;animation:none}
+.play:focus-visible,.card:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.soon{padding:14px;text-align:center;font-weight:900;font-size:14px;color:#4a5170;border-style:dashed}
+.soon i{display:block;font-style:normal;font-size:34px;margin-bottom:2px}
+footer{text-align:center;font-weight:900;font-size:13px;color:#fff;text-shadow:0 2px 0 #1d2450;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.mascots img,.play{animation:none}}
 </style>
 </head>
 <body>
+<div id="bg"></div><div id="shade"></div>
 <main>
-  <h1>David's<br>Brainrot Games</h1>
-  <p class="tag">Free games. Tap one to play. Your progress is saved.</p>
-  <div class="games" id="games"></div>
+  <div class="hero">
+    <div class="mascots" aria-hidden="true"><img src="mascot3.webp" alt=""><img src="mascot0.webp" alt=""><img src="mascot5.webp" alt=""></div>
+    <h1><small>David's</small><span>BRAINROT</span><span>GAMES</span></h1>
+    <p class="tag">Free games. Tap one to play. Your progress is saved.</p>
+  </div>
+  <div id="games"></div>
   <footer>Made by David</footer>
 </main>
 <script>
+{
 // Each game lives on its own address: gobbletown.<this domain>. To add a game, add a line here.
+// bg: true means the game can run as a moving background (?bg=1). With more than one, they take turns.
 const GAMES = [
-  { sub: 'gobbletown', name: 'Gobble Town', about: 'Swallow the city. Play with friends.', img: 'gobbletown.png', local: 8787 },
+  { sub: 'gobbletown', name: 'Gobble Town', about: 'Swallow the city. Play with friends.', img: 'gobbletown.png', local: 8787, bg: true },
 ];
 const host = location.hostname.replace(/^www\./, ''), local = /^(localhost|127\.|192\.168\.|10\.)/.test(host) || !host.includes('.');
 const url = g => local ? 'http://' + location.hostname + ':' + g.local + '/' : 'https://' + g.sub + '.' + host + '/';
-const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-document.getElementById('games').innerHTML = GAMES.map(g =>
-  `<a class="game" href="${url(g)}"><img src="${g.img}" alt=""><div><b>${esc(g.name)}</b><small>${esc(g.about)}</small></div></a>`).join('') +
-  '<div class="soon">More games coming soon!</div>';
-// Gobble Town is named after whoever is #1 on its Gobble Score board
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// The first game is the big one with the PLAY button; the rest get cards; then "coming soon" spots.
+const [top, ...rest] = GAMES;
+const soon = ['<div class="card soon"><i>🚧</i>Next game<br>coming soon</div>', '<div class="card soon"><i>💡</i>Got an idea?<br>Tell David!</div>'];
+const card = g => `<a class="card feat" href="${url(g)}"><img src="${g.img}" alt=""><div><b class="gname">${esc(g.name)}</b><small>${esc(g.about)}</small><span class="crown"></span></div></a>`;
+document.getElementById('games').outerHTML =
+  card(top) + `<a class="play" href="${url(top)}">PLAY!</a>` +
+  (rest.length ? rest.map(card).join('') : '') +
+  `<div class="row">${soon.slice(0, rest.length % 2 ? 1 : 2).join('')}</div>`;
+
+// Each game is named after whoever is #1 on its score board: "Sam's Gobble Town".
+const cards = document.querySelectorAll('.feat');
 GAMES.forEach((g, i) => fetch(url(g) + 'api/leaders').then(r => r.json()).then(L => {
-  if (!L.champion) return; const b = document.querySelectorAll('.game b')[i]; if (b) b.textContent = L.champion.name + '\u2019s ' + g.name;
+  const c = L.champion; if (!c) return;
+  cards[i].querySelector('.gname').textContent = c.name + '’s ' + g.name;
+  cards[i].querySelector('.crown').textContent = '👑 ' + c.name + ' is #1 · ' + Number(c.total || 0).toLocaleString() + ' pts';
 }).catch(() => {}));
+
+// The live city behind everything. Skipped for people who turn off motion, and on slow "save data" connections.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+const live = GAMES.filter(g => g.bg), bg = document.getElementById('bg');
+let turn = 0, frame = null;
+function showNext() {
+  const g = live[turn++ % live.length], f = document.createElement('iframe');
+  f.src = url(g) + '?bg=1'; f.title = ''; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.setAttribute('scrolling', 'no');
+  f.onload = () => setTimeout(() => { f.classList.add('on'); const old = frame; frame = f; if (old) setTimeout(() => old.remove(), 1300); }, 2500);
+  bg.appendChild(f);
+}
+if (!calm && live.length) {
+  addEventListener('load', () => setTimeout(showNext, 300));
+  if (live.length > 1) setInterval(showNext, 45000);
+}
+}
 </script>
 </body>
 </html>

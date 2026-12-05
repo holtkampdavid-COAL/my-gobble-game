@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=19';
+import { CanvasView, paintRoads } from './canvas-view.js?v=20';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=19';
-import { Cloud } from './cloud.js?v=19';
-import qrcode from './vendor/qrcode.mjs?v=19';
-import { GEO } from './city-geo.js?v=19';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=20';
+import { Cloud } from './cloud.js?v=20';
+import qrcode from './vendor/qrcode.mjs?v=20';
+import { GEO } from './city-geo.js?v=20';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -894,7 +894,9 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,stencil:true,powerPreference:'high-performance'});}
 catch { renderer = null; }
 const canvasView = renderer ? null : new CanvasView(canvas);
-const DPR=Math.min(2,window.devicePixelRatio||1);
+// ?bg=1: the games home page shows this city moving behind its buttons. No menus, no saving, lighter drawing.
+const BG=new URLSearchParams(location.search).has('bg');
+const DPR=Math.min(BG?1.5:2,window.devicePixelRatio||1);
 if (renderer) {
 renderer.setPixelRatio(DPR);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=.92;
@@ -4210,7 +4212,7 @@ function showChamp(){if(!Cloud.on)return;Cloud.leaders().then(L=>{const c=L.cham
   if(!c){el.classList.add('hidden');document.title='Gobble Town';return;}
   const t=c.name+'\u2019s';el.textContent=t;el.classList.toggle('long',t.length>8);el.classList.remove('hidden');
   document.title=c.name+'\u2019s Gobble Town';$('menu').querySelector('.logo').setAttribute('aria-label',document.title);}).catch(()=>{});}
-Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();
+if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();
   document.body.classList.add('cloud');cloudApply(p);});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
 function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(s.name);}return got;}
@@ -4504,7 +4506,7 @@ $('mpStart').onclick=()=>{initAudio();mpStartRound();};
 $('mpShare').onclick=mpShareInvite;
 $('mpBack').onclick=()=>{mpLeave();$('mp').classList.add('hidden');};
 addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
-{const j=new URLSearchParams(location.search).get('join');if(j)mpOpen(j);}
+{const j=new URLSearchParams(location.search).get('join');if(j&&!BG)mpOpen(j);}
 
 newTown();cam.D=targetD(55);
 RAPIER.init().then(()=>{physReady=true;$('play').disabled=false;$('play').textContent='PLAY!';menuStep($('menu').dataset.step);}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});

@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=15';
+import { CanvasView, paintRoads } from './canvas-view.js?v=16';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=15';
-import qrcode from './vendor/qrcode.mjs?v=15';
-import { GEO } from './city-geo.js?v=15';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=16';
+import qrcode from './vendor/qrcode.mjs?v=16';
+import { GEO } from './city-geo.js?v=16';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);

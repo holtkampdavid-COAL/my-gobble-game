@@ -3535,7 +3535,7 @@ function introCameraTarget(D,x,y,foot){
 }
 
 // Build the tour backwards from the player so nearby holes follow one another.
-const INTRO=5, INTRO_HOLD=.45;
+const INTRO=10, INTRO_HOLD=.9;
 let introT=0, introRoute=[];
 function introStart(){
   const pending=holes.filter(h=>h!==player);

@@ -191,7 +191,9 @@ app.post('/api/score', (req, res) => {
   const b = req.body || {}, city = String(b.city || '');
   const score = Math.round(+b.score || 0), boost = +b.boost || 1;
   if (!CITIES.includes(city) || !(score >= 0) || score > 5e6) return res.status(400).json({ error: 'bad score' });
-  const name = cleanName(b.name) || p.name || 'Player';
+  // scores go under the player's own board name; a typed name that belongs to someone else is never used
+  let name = p.claim_name || cleanName(b.name) || 'Player';
+  if (!p.claim_name) { const o = q.byClaim.get(name); if (o && o.id !== p.id) name = 'Player'; }
   const secs = Math.max(0, Math.min(1800, Math.round(+b.secs || 0)));
   q.addScore.run(p.id, badName(name) ? 'Player' : name, city, score, Math.max(1, Math.min(8, +b.place || 1)),
     Math.max(1, Math.min(8, +b.players || 1)), b.mode === 'normal' ? 'normal' : 'easy', boost, b.friends ? 1 : 0, now(), secs);
@@ -199,11 +201,14 @@ app.post('/api/score', (req, res) => {
   res.json({ ok: true });
 });
 
+const DEFAULT_CHAMP = 'Pete', CHAMP_MIN = 500;
 // The Gobble Score leaderboard. Also read by the games home page (another address), so any site may read it.
 app.get('/api/leaders', (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   const L = leaders();
-  res.json({ champion: L[0] ? { name: L[0].name, total: L[0].total } : null, list: L.slice(0, 20).map(r => ({ name: r.name, total: r.total })), points: POINTS });
+  // Until someone passes CHAMP_MIN points, the game is "Pete's Gobble Town" (David's pick).
+  const champ = L[0] && L[0].total > CHAMP_MIN ? { name: L[0].name, total: L[0].total } : { name: DEFAULT_CHAMP, total: 0, standIn: true, need: CHAMP_MIN };
+  res.json({ champion: champ, list: L.slice(0, 20).map(r => ({ name: r.name, total: r.total })), points: POINTS });
 });
 
 app.get('/api/top', (req, res) => {
@@ -216,15 +221,20 @@ app.get('/api/top', (req, res) => {
 // Each name belongs to one player; a PIN (below) is only needed to bring it to another phone.
 const DEFAULT_NAMES = new Set(['me', 'player', 'you', 'name']);
 q.setName = db.prepare('UPDATE players SET claim_name=?, name=? WHERE id=?');
+// Step 2 of the start screen: a name and a 4-number PIN. { check: true } only says whose the name is.
+// Otherwise a free name (or this player's own name without a PIN yet) is saved with the PIN. A taken name
+// answers 409, and the phone then tries the PIN with /api/restore to bring that player's progress over.
 app.post('/api/name', (req, res) => {
   const p = auth(req, res); if (!p) return;
-  const name = cleanName(req.body && req.body.name);
-  if (p.claim_name === name) return res.json(publicPlayer(p));
-  if (name.length < 2 || DEFAULT_NAMES.has(name.toLowerCase())) return res.status(400).json({ error: 'Type your name to get on the champions board.' });
+  const b = req.body || {}, name = cleanName(b.name), pin = String(b.pin || '');
+  if (name.length < 2 || DEFAULT_NAMES.has(name.toLowerCase())) return res.status(400).json({ error: 'Type your name (at least 2 letters).' });
   if (badName(name)) return res.status(400).json({ error: 'Please pick a different name.' });
-  const other = q.byClaim.get(name);
-  if (other && other.id !== p.id) return res.status(409).json({ error: 'Someone already has the name ' + other.claim_name + '. Pick another one to get on the board.' });
-  q.setName.run(name, name, p.id); leadersCache = null;   // a PIN, if they set one, stays with them under the new name
+  const other = q.byClaim.get(name), mine = !!other && other.id === p.id;
+  if (other && !mine) return res.status(409).json({ error: other.pin_hash ? other.claim_name + ' is taken. If that’s you, type your PIN.' : 'Someone already has the name ' + other.claim_name + '. Pick another name.', taken: true, hasPin: !!other.pin_hash, name: other.claim_name });
+  if (b.check) return res.json(Object.assign(publicPlayer(p), { status: mine ? 'mine' : 'free', mineHasPin: mine && !!p.pin_hash }));
+  if (mine && p.pin_hash) return res.json(publicPlayer(p));
+  if (!/^\d{4}$/.test(pin)) return res.status(400).json({ error: 'Pick a 4-number PIN.', needPin: true });
+  q.claim.run(name, hashPin(pin), name, p.id); leadersCache = null;
   res.json(publicPlayer(q.byId.get(p.id)));
 });
 

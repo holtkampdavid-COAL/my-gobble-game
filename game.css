@@ -333,3 +333,9 @@ body.cloud .xtabs button{font-size:12.5px;padding:8px 0}
 /* ?bg=1: only the city, for the games home page */
 html.bgmode .overlay,html.bgmode .hud,html.bgmode #toast,html.bgmode #msg,html.bgmode #joy,html.bgmode #knob,html.bgmode #labels,html.bgmode #fw{display:none!important}
 html.bgmode,html.bgmode body{pointer-events:none}
+/* under the name box: champions board status */
+#menu .namemsg{margin:6px 0 0;min-height:1.2em;font-size:13px;font-weight:900;color:#4a5170}
+#menu .namemsg.ok{color:#1e8449}#menu .namemsg.bad{color:#c0392b}
+body:not(.cloud) #menu .namemsg{display:none}
+#menu #name.shake{animation:nshake .4s}@keyframes nshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+body:not(.cloud) #menu .namemsg.bad{display:block}

@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=6';
+import { CanvasView, paintRoads } from './canvas-view.js?v=7';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=6';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=7';
+import qrcode from './vendor/qrcode.mjs?v=7';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4130,7 +4131,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'play') setPause(true);
 });
 
-/* ================= multiplayer: up to 4 phones on the same Wi-Fi =================
+/* ================= multiplayer: up to 4 phones, on any network =================
    The host phone runs the clock, the SUPER STAR and the computer players. Every phone moves
    its own hole, keeps its own score and sends both out 15 times a second. Each phone builds the
    same city from a shared seed and swallows things locally, so the world matches closely. When
@@ -4219,11 +4220,19 @@ function mpDropped(msg){if(!MP.on)return;mpLeave();
   mpOpen();mpErr(msg);}
 function mpErr(t){$('mpErr').textContent=t||'';}
 function mpView(v){$('mpHome').classList.toggle('hidden',v!=='home');$('mpRoom').classList.toggle('hidden',v!=='room');}
+// the game's address with the room code on the end: opening it fills the code in on the Play with friends screen
+function mpInviteUrl(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('join',MP.net.code);return u.toString();}
+async function mpShareInvite(){const url=mpInviteUrl(),b=$('mpShare');
+  try{if(navigator.share){await navigator.share({title:"David's Gobble Town",text:'Join my Gobble Town game! Code '+MP.net.code,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(url);b.textContent='Link copied!';setTimeout(()=>b.textContent='Send invite link',1800);}catch(e){mpErr(url);}}
 function mpOpen(code){mpErr('');mpView(MP.on?'room':'home');if(code)$('mpCode').value=cleanCode(code);$('mp').classList.remove('hidden');}
 function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
   $('mpList').innerHTML=MP.lobby.map(p=>`<div class="${p.id===MP.me?'me':''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span><span>${p.id==='host'?'host':p.id===MP.me?'you':''}</span></div>`).join('')+
     Array.from({length:MP_MAX-MP.lobby.length},()=>'<div class="empty"><span>Open spot</span></div>').join('');
-  $('mpHint').textContent=MP.host?'Friends on the same Wi-Fi: open the game, tap Play with friends, and enter this code.':'You\'re in! Waiting for the host to start…';
+  $('mpHint').textContent=MP.host?'Friends can scan this with their camera, or open the game, tap Play with friends, and enter the code.':'You\'re in! Waiting for the host to start…';
+  const showInvite=MP.host&&!!MP.net;$('mpQr').classList.toggle('hidden',!showInvite);$('mpShare').classList.toggle('hidden',!showInvite);
+  if(showInvite&&$('mpQr').dataset.code!==MP.net.code){$('mpQr').dataset.code=MP.net.code;
+    try{const q=qrcode(0,'M');q.addData(mpInviteUrl());q.make();$('mpQr').innerHTML=q.createSvgTag({cellSize:5,margin:3,scalable:true});}catch(e){$('mpQr').classList.add('hidden');}}
   $('mpStart').classList.toggle('hidden',!MP.host);$('mpBotsL').classList.toggle('hidden',!MP.host);$('mpSet').classList.toggle('hidden',!MP.host);}
 function mpWire(n){n.on('msg',mpHandle).on('leave',id=>{if(MP.host)mpGuestLeft(id);}).on('lost',()=>mpDropped('Lost the connection to the host.')).on('error',e=>console.warn('net',e));}
 function mpMe(){return{name:(($('name').value||'Me').trim().slice(0,12)||'Me'),color:myColor};}
@@ -4241,6 +4250,7 @@ $('mpJoin').onclick=async()=>{const code=cleanCode($('mpCode').value);if(code.le
 $('mpCode').addEventListener('input',e=>{e.target.value=cleanCode(e.target.value);});
 $('mpCode').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('mpJoin').click();});
 $('mpStart').onclick=()=>{initAudio();mpStartRound();};
+$('mpShare').onclick=mpShareInvite;
 $('mpBack').onclick=()=>{mpLeave();$('mp').classList.add('hidden');};
 addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
 {const j=new URLSearchParams(location.search).get('join');if(j)mpOpen(j);}

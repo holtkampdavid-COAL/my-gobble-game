@@ -142,7 +142,7 @@ function leaders() {
 }
 function publicPlayer(p) {
   const st = q.stats.get(p.id), gs = gobbleScore(p, st), L = leaders(), i = L.findIndex(r => r.id === p.id);
-  return { name: p.name || '', claimed: p.claim_name || null, games: st.games || 0, wins: st.wins || 0,
+  return { name: p.name || '', claimed: p.claim_name || null, hasPin: !!p.pin_hash, games: st.games || 0, wins: st.wins || 0,
     total: gs.total, parts: gs.parts, rank: i >= 0 ? i + 1 : null, minutes: Math.floor((st.secs || 0) / 60),
     profile: JSON.parse(p.profile || '{}'), best: Object.fromEntries(q.myBest.all(p.id).map(r => [r.city, r.score])) };
 }
@@ -210,6 +210,22 @@ app.get('/api/top', (req, res) => {
   const out = {};
   for (const c of CITIES) out[c] = q.top.all(c).map(r => ({ name: r.name, score: r.score }));
   res.json(out);
+});
+
+// The name typed on the start screen becomes the player's name on the champions board, with no extra step.
+// Each name belongs to one player; a PIN (below) is only needed to bring it to another phone.
+const DEFAULT_NAMES = new Set(['me', 'player', 'you', 'name']);
+q.setName = db.prepare('UPDATE players SET claim_name=?, name=? WHERE id=?');
+app.post('/api/name', (req, res) => {
+  const p = auth(req, res); if (!p) return;
+  const name = cleanName(req.body && req.body.name);
+  if (p.claim_name === name) return res.json(publicPlayer(p));
+  if (name.length < 2 || DEFAULT_NAMES.has(name.toLowerCase())) return res.status(400).json({ error: 'Type your name to get on the champions board.' });
+  if (badName(name)) return res.status(400).json({ error: 'Please pick a different name.' });
+  const other = q.byClaim.get(name);
+  if (other && other.id !== p.id) return res.status(409).json({ error: 'Someone already has the name ' + other.claim_name + '. Pick another one to get on the board.' });
+  q.setName.run(name, name, p.id); leadersCache = null;   // a PIN, if they set one, stays with them under the new name
+  res.json(publicPlayer(q.byId.get(p.id)));
 });
 
 // Reserve a name with a 4-digit PIN so this progress can be brought back on another phone.

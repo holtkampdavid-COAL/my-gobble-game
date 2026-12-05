@@ -11,12 +11,12 @@
 <script>
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=8;
+window.APP_V=9;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=8">
+<link rel="stylesheet" href="./game.css?v=9">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -35,7 +35,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
 <div id="msg"></div>
 <div id="joy"></div><div id="knob"></div>
 
-<div id="menu" class="overlay">
+<div id="menu" class="overlay" data-step="1">
   <div class="mwrap">
     <div class="hero">
       <div class="mascot" aria-hidden="true"><img id="mimg" src="img/mascot0.webp" alt="" draggable="false"></div>
@@ -49,37 +49,46 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <div class="how">Drag anywhere to steer · mouse or arrow keys on a computer</div>
       <div class="how" id="best"></div>
     </div>
-    <div class="deck">
+    <div class="deck step" id="step2">
+      <div class="stephead"><button class="back" id="back2" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><span class="stepn">Step 2 of 3</span></div>
+      <h2 class="stitle">Who's playing?</h2>
+      <div class="sec" style="margin-top:6px">Your name</div>
       <div class="who">
         <div class="av"><img id="aimg" src="img/mascot0.webp" alt="" draggable="false"></div>
         <input type="text" id="name" maxlength="12" value="Me" aria-label="Your name">
         <button class="dice" id="dice" aria-label="Random name"><svg class="ic" style="width:26px;height:26px" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff" stroke="#1d2450" stroke-width="2"/><circle cx="8" cy="8" r="1.7" fill="#1d2450"/><circle cx="16" cy="8" r="1.7" fill="#1d2450"/><circle cx="12" cy="12" r="1.7" fill="#1d2450"/><circle cx="8" cy="16" r="1.7" fill="#1d2450"/><circle cx="16" cy="16" r="1.7" fill="#1d2450"/></svg></button>
       </div>
       <div class="swatches" id="swatches"></div>
-      <div class="sec">Pick a city <span class="more" id="mmore">Swipe for more <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-      <div class="mapsw" id="mapsw"><div class="maps" id="maps">
+      <div class="sec">Type of game</div>
+      <div class="sub2">Mode</div>
+      <div class="opts seg" id="modes">
+        <button class="opt on" data-v="easy">Little kids<small>Nobody can gobble you</small></button>
+        <button class="opt" data-v="normal">Normal<small>Watch out for big holes!</small></button>
+      </div>
+      <div class="sub2">Win by</div>
+      <div class="opts seg" id="wins">
+        <button class="opt on" data-v="time">Time<small>Most points at the buzzer</small></button>
+        <button class="opt" data-v="score">Points<small>First to the target</small></button>
+      </div>
+      <div class="sub2"><span id="lensLbl">Round length</span> <b id="lenV">2 min</b></div>
+      <div class="pmul" id="lens"><input type="range" id="lenR" min="1" max="15" step="1" value="2" aria-label="Round length"><div class="pmt"><span>1 min</span><span>15 min</span></div></div>
+      <div class="pmul" id="goals" style="display:none"><input type="range" id="goalR" min="5" max="50" step="1" value="15" aria-label="Target level"><div class="pmt"><span>Level 5</span><span>Level 50</span></div></div>
+      <div class="sub2">Points boost <b id="pmulV">1×</b></div>
+      <div class="pmul"><input type="range" id="pmul" min="0" max="5" step="1" value="0" aria-label="Points boost"><div class="pmt"><span>1×</span><span>1.5×</span><span>2×</span><span>3×</span><span>4×</span><span>5×</span></div></div>
+      <button class="go" id="next2">NEXT</button>
+    </div>
+    <div class="deck step" id="step3">
+      <div class="stephead"><button class="back" id="back3" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><span class="stepn">Step 3 of 3</span></div>
+      <h2 class="stitle">Pick a city to play in</h2>
+      <div class="maps" id="maps">
         <button class="opt mapc" data-v="town"><img src="img/town.webp" alt="" draggable="false"><span>Gobble Town</span></button>
         <button class="opt mapc" data-v="chicago"><img src="img/chicago.webp" alt="" draggable="false"><span>Chicago</span></button>
         <button class="opt mapc" data-v="newyork"><img src="img/newyork.webp" alt="" draggable="false"><span>New York</span></button>
         <button class="opt mapc" data-v="dc"><img src="img/dc.webp" alt="" draggable="false"><span>Washington DC</span></button>
         <button class="opt mapc" data-v="london"><img src="img/london.webp" alt="" draggable="false"><span>London</span></button>
         <button class="opt mapc" data-v="tokyo"><img src="img/tokyo.webp" alt="" draggable="false"><span>Tokyo</span></button>
-      </div><button class="mnext" id="mnext" aria-label="More cities"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <div class="sec">Mode</div>
-      <div class="opts seg" id="modes">
-        <button class="opt on" data-v="easy">Little kids<small>Nobody can gobble you</small></button>
-        <button class="opt" data-v="normal">Normal<small>Watch out for big holes!</small></button>
       </div>
-      <div class="sec">Win by</div>
-      <div class="opts seg" id="wins">
-        <button class="opt on" data-v="time">Time<small>Most points at the buzzer</small></button>
-        <button class="opt" data-v="score">Points<small>First to the target</small></button>
-      </div>
-      <div class="sec"><span id="lensLbl">Round length</span> <b id="lenV">2 min</b></div>
-      <div class="pmul" id="lens"><input type="range" id="lenR" min="1" max="15" step="1" value="2" aria-label="Round length"><div class="pmt"><span>1 min</span><span>15 min</span></div></div>
-      <div class="pmul" id="goals" style="display:none"><input type="range" id="goalR" min="5" max="50" step="1" value="15" aria-label="Target level"><div class="pmt"><span>Level 5</span><span>Level 50</span></div></div>
-      <div class="sec">Points boost <b id="pmulV">1×</b></div>
-      <div class="pmul"><input type="range" id="pmul" min="0" max="5" step="1" value="0" aria-label="Points boost"><div class="pmt"><span>1×</span><span>1.5×</span><span>2×</span><span>3×</span><span>4×</span><span>5×</span></div></div>
+      <button class="go" id="go3">OK!</button>
     </div>
   </div>
 </div>
@@ -119,7 +128,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=8"></script>
-<script type="module" src="./game.js?v=8"></script>
+<script src="./vendor/peerjs.min.js?v=9"></script>
+<script type="module" src="./game.js?v=9"></script>
 </body>
 </html>

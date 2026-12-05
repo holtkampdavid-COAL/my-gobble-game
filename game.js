@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=8';
+import { CanvasView, paintRoads } from './canvas-view.js?v=9';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=8';
-import qrcode from './vendor/qrcode.mjs?v=8';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=9';
+import qrcode from './vendor/qrcode.mjs?v=9';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4099,9 +4099,6 @@ const setHC=c=>{$('menu').style.setProperty('--hc',c);const i=Math.max(0,COLORS.
 const FUN_NAMES=['Chompy','Munchy','Gulpy','Nom Nom','Biggie','Slurpy','Crumbs','Snacky','Zoomer','Gobbles','Burpy','Tummy','Chewy','Mega Mouth','Hungry Hank','Dizzy'];
 $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.length)];$('name').value=n.length<9&&Math.random()<.4?n+' '+(2+Math.floor(Math.random()*98)):n;};
 optGroup('modes',v=>mode=v);
-{const M=$('maps'),W2=$('mapsw'),upd=()=>{const end=M.scrollLeft+M.clientWidth>=M.scrollWidth-6;W2.classList.toggle('end',end);$('mmore').classList.toggle('end',end);};
-  M.addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);setTimeout(upd,50);
-  $('mnext').onclick=()=>M.scrollBy({left:M.clientWidth*.8,behavior:'smooth'});}
 optGroup('maps',v=>{cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}newTown();});
 $('maps').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));function updLen(){const sc=winBy==='score';$('goals').style.display=sc?'':'none';$('lens').style.display=sc?'none':'';$('lensLbl').textContent=sc?'Race to level':'Round length';
   if(sc){const L=+$('goalR').value;goal=lvPts(L);$('lenV').textContent='Lv '+L+' · '+goal.toLocaleString()+' pts';}else{const m=+$('lenR').value;roundLen=timeLen=m*60;$('lenV').textContent=m+' min';}
@@ -4114,18 +4111,28 @@ function setPmul(i){PMUL=PMULS[i]||1;$('pmul').value=i;$('pmulV').textContent=PM
 $('pmul').oninput=e=>setPmul(+e.target.value);try{setPmul(+localStorage.getItem('gobblePmul')||0);}catch(e){setPmul(0);}
 function showBest(){try{const b=+localStorage.getItem('gobblePhysBest');if(b)$('best').textContent='Best score: '+b;}catch(e){}}
 try{const n=localStorage.getItem('gobbleName');if(n)$('name').value=n;}catch(e){}showBest();
-$('play').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}newGame();};
+// The start screen is three steps: 1 Play / Play with friends, 2 name + type of game, 3 city, then OK starts the game
+// (or, for friends, opens the host/join screen).
+let menuFriends=false,physReady=false;
+function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;
+  $('go3').disabled=!physReady&&!menuFriends;$('go3').textContent=menuFriends?'OK!':physReady?'OK!':'Loading…';}
+$('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
+$('mpBtn').onclick=()=>{initAudio();menuFriends=true;menuStep(2);};
+$('back2').onclick=()=>menuStep(1);
+$('next2').onclick=()=>{try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}menuStep(3);};
+$('back3').onclick=()=>menuStep(2);
+$('go3').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
-$('toMenu').onclick=()=>{mpLeave();$('over').classList.add('hidden');$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
+$('toMenu').onclick=()=>{mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
   for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();};
 function setPause(p){if(state!=='play')return;if(paused&&!p)last=performance.now();paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
 $('pause').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);
 $('restart').onclick=()=>{if(MP.on)return;paused=false;$('pausem').classList.add('hidden');initAudio();newGame();};
 $('quit').onclick=()=>{mpLeave();resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
-  $('menu').classList.remove('hidden');state='menu';for(const h of holes)disposeHole(h);holes=[];clearPopups();for(const el of INDS)el.style.display='none';showBest();newTown();};
+  menuStep(1);$('menu').classList.remove('hidden');state='menu';for(const h of holes)disposeHole(h);holes=[];clearPopups();for(const el of INDS)el.style.display='none';showBest();newTown();};
 addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='play')setPause(!paused);}});
 $('mute').onclick=()=>{muted=!muted;$('mute').innerHTML=muted?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#e2584d" stroke-width="2.4" stroke-linecap="round"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#35546a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';};
-$('name').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('play').click();});
+$('name').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.target.blur();$('next2').click();}});
 document.addEventListener('visibilitychange', () => {
   last = performance.now();
   if (document.hidden && state === 'play') setPause(true);
@@ -4236,7 +4243,6 @@ function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
   $('mpStart').classList.toggle('hidden',!MP.host);$('mpBotsL').classList.toggle('hidden',!MP.host);$('mpSet').classList.toggle('hidden',!MP.host);}
 function mpWire(n){n.on('msg',mpHandle).on('leave',id=>{if(MP.host)mpGuestLeft(id);}).on('lost',()=>mpDropped('Lost the connection to the host.')).on('error',e=>console.warn('net',e));}
 function mpMe(){return{name:(($('name').value||'Me').trim().slice(0,12)||'Me'),color:myColor};}
-$('mpBtn').onclick=()=>{initAudio();mpOpen();};
 $('mpHost').onclick=async()=>{const b=$('mpHost');b.disabled=true;b.textContent='Making a room…';mpErr('');
   const n=new Net();mpWire(n);
   try{await n.host();MP.net=n;MP.on=true;MP.host=true;MP.me='host';MP.lobby=[{id:'host',...mpMe()}];mpRenderLobby();mpView('room');}
@@ -4256,6 +4262,6 @@ addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
 {const j=new URLSearchParams(location.search).get('join');if(j)mpOpen(j);}
 
 newTown();cam.D=targetD(55);
-RAPIER.init().then(()=>{$('play').disabled=false;$('play').textContent='PLAY!';}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});
+RAPIER.init().then(()=>{physReady=true;$('play').disabled=false;$('play').textContent='PLAY!';menuStep($('menu').dataset.step);}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});
 requestAnimationFrame(frame);
 window.__t={get holes(){return holes},get player(){return player},get objs(){return objs},get q(){return qLevel},renderer,setLevel,lvPts,get spawned(){return spawnedCount},mkx:(...q)=>{const o=mk(...q);return o},rebuild:()=>buildInstances(),gcv,get RG(){return RG},get cam(){return cam},get geo(){return CITYGEO},get lots(){return LOTS},physReset(){physReset()},get active(){return active},get world(){return world},tick(n){for(let i=0;i<n;i++)update(1/60);},getGeo,star:()=>STAR,get mp(){return MP},setTime(v){timeLeft=v}};

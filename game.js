@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=6';
+import { CanvasView, paintRoads } from './canvas-view.js?v=7';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=6';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=7';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3535,7 +3535,7 @@ function introCameraTarget(D,x,y,foot){
 }
 
 // Build the tour backwards from the player so nearby holes follow one another.
-const INTRO=5, INTRO_HOLD=.45;
+const INTRO=10, INTRO_HOLD=.9;
 let introT=0, introRoute=[];
 function introStart(){
   const pending=holes.filter(h=>h!==player);

@@ -1,9 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=16';
+import { CanvasView, paintRoads } from './canvas-view.js?v=17';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=16';
-import qrcode from './vendor/qrcode.mjs?v=16';
-import { GEO } from './city-geo.js?v=16';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=17';
+import { Cloud } from './cloud.js?v=17';
+import qrcode from './vendor/qrcode.mjs?v=17';
+import { GEO } from './city-geo.js?v=17';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -100,7 +101,7 @@ let cityId='town';try{cityId=localStorage.getItem('gobbleMap')||'town';}catch(e)
 const CITY_ORDER=['town','chicago','newyork','dc','london','tokyo'];
 let beaten=new Set();try{beaten=new Set(JSON.parse(localStorage.getItem('gobbleBeat')||'[]').filter(c=>CITIES[c]));}catch(e){}
 function cityOpen(id,friends){const i=CITY_ORDER.indexOf(id);if(i<=0||beaten.has(id))return true;return !friends&&beaten.has(CITY_ORDER[i-1]);}
-function beatCity(id){if(beaten.has(id))return null;beaten.add(id);try{localStorage.setItem('gobbleBeat',JSON.stringify([...beaten]));}catch(e){}
+function beatCity(id){if(beaten.has(id))return null;beaten.add(id);try{localStorage.setItem('gobbleBeat',JSON.stringify([...beaten]));}catch(e){}cloudDirty();
   const nx=CITY_ORDER[CITY_ORDER.indexOf(id)+1];return nx&&!beaten.has(nx)?nx:null;}
 let city=CITIES[cityId];
 let objs=[],blocks=[];
@@ -3646,7 +3647,8 @@ function endGame(){
   state='over';clearBanners();resetStar();const rk=rank(),pos=rk.indexOf(player)+1;
   const medal=['1st','2nd','3rd'];
   $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
-  let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best)localStorage.setItem('gobblePhysBest',player.score);}catch(e){}
+  let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
+  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.name});
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   // single player: winning a city unlocks the next one
@@ -4184,7 +4186,27 @@ const EAT_GROUPS={cars:['car','taxi','cab','icecream','garbage','fire'],trees:['
 const GROUP_NAME={cars:'cars',trees:'trees',people:'people',animals:'animals',buses:'buses',benches:'benches',boats:'boats'};
 let SAVE={coins:0,owned:['classic'],trails:['none'],skin:'classic',trail:'none',stickers:[],stars:{},daily:null,streak:0,lastAll:''};
 try{const s=JSON.parse(localStorage.getItem('gobbleSave')||'null');if(s)SAVE=Object.assign(SAVE,s);}catch(e){}
-const saveGame=()=>{try{localStorage.setItem('gobbleSave',JSON.stringify(SAVE));}catch(e){}};
+const saveGame=()=>{try{localStorage.setItem('gobbleSave',JSON.stringify(SAVE));}catch(e){}cloudDirty();};
+// ---------- saving on the Gobble Town home server (cloud.js) ----------
+// Everything is still kept on the phone. When the game is served from the home server, the same progress is also
+// sent there a moment after it changes, and a returning phone (or one restored with name + PIN) gets it back.
+function cloudProfile(){let best=0,name='',t=0;try{best=+localStorage.getItem('gobblePhysBest')||0;name=localStorage.getItem('gobbleName')||'';t=+localStorage.getItem('gobbleSaveT')||0;}catch(e){}
+  return{t,beat:[...beaten],best,name,save:SAVE};}
+let cloudTimer=0;
+function cloudDirty(){try{localStorage.setItem('gobbleSaveT',Date.now());}catch(e){}
+  if(!Cloud.on)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>Cloud.save(cloudProfile()).then(cloudApply),1500);}
+function cloudApply(p){if(!p||!p.save)return;
+  for(const k of Object.keys(p.save))SAVE[k]=p.save[k];
+  beaten=new Set((p.beat||[]).filter(c=>CITIES[c]));
+  try{localStorage.setItem('gobbleSave',JSON.stringify(SAVE));localStorage.setItem('gobbleBeat',JSON.stringify([...beaten]));
+    if(p.t)localStorage.setItem('gobbleSaveT',p.t);
+    if(p.best>(+localStorage.getItem('gobblePhysBest')||0))localStorage.setItem('gobblePhysBest',p.best);
+    const nm=$('name').value.trim();if(p.name&&(!nm||nm==='Me')){$('name').value=p.name;localStorage.setItem('gobbleName',p.name);}}catch(e){}
+  try{showBest();updCoins();refreshMaps();softRender();}catch(e){}}
+// redraw the open Skins/Me screen after a sync, but never while someone is typing a name or PIN there
+function softRender(){if($('extras').classList.contains('hidden'))return;if([...$('xBody').querySelectorAll('input')].some(i=>i.value&&i.id!=='meName'))return;renderExtras();}
+Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');
+  document.body.classList.add('cloud');cloudApply(p);});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
 function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(s.name);}return got;}
 // three challenges a day, the same for everyone on that date
@@ -4260,16 +4282,32 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       return `<div class="xitem ${on?'on':''}"><div class="tv">${(k.cols||[]).map(c=>`<i style="background:${c}"></i>`).join('')}</div>${esc(k.name)}${btn}</div>`;}).join('')+'</div>';}
   if(xTab==='daily'){const L=dailyList(),n=new Date(),mid=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),hrs=Math.ceil((mid-n)/36e5);
     h=`<p class="xnote">New challenges in ${hrs} h. Finish all 3 every day to grow your streak${SAVE.streak?' (now '+SAVE.streak+')':''}.</p>`+L.map(c=>`<div class="dch ${c.done?'done':''}">${esc(dailyText(c))}<small><span class="coin"></span>${c.coins}</small><div class="bar"><i style="width:${Math.round(c.prog/c.n*100)}%"></i></div></div>`).join('');}
+  if(xTab==='top'){h='<p class="xnote">Best scores on this Gobble Town server (rounds without a points boost).</p><div id="xTop">Loading…</div>';
+    Cloud.top().then(t=>{const el=$('xTop');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');})
+      .catch(e=>{const el=$('xTop');if(el)el.textContent='Could not load scores right now.';});}
+  if(xTab==='me'){const P=Cloud.player||{},nm=esc(($('name').value||'').trim().slice(0,12));
+    h=`<p class="xnote">${P.games?'You have played '+P.games+' round'+(P.games===1?'':'s')+' and won '+(P.wins||0)+'. ':''}This phone saves your coins, cities and stickers on the Gobble Town server automatically.</p>`+
+      (P.claimed?`<div class="xme"><b>Saved as ${esc(P.claimed)}</b><small>On another phone, open Me, tap “I played before”, and type ${esc(P.claimed)} and your PIN.</small></div>`
+        :`<div class="xme"><b>Keep your progress if you switch phones</b><small>Pick a name and a 4-number PIN you will remember.</small>
+          <input id="meName" maxlength="12" placeholder="Name" value="${nm==='Me'?'':nm}" autocomplete="off"><input id="mePin" maxlength="4" placeholder="PIN" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+          <button data-act="claim">Save my progress</button></div>`)+
+      `<div class="xme"><b>I played before</b><small>Type the name and PIN you saved on your other phone. What you did on this phone is kept too.</small>
+        <input id="rsName" maxlength="12" placeholder="Name" autocomplete="off"><input id="rsPin" maxlength="4" placeholder="PIN" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+        <button data-act="restore">Get my progress</button></div><p class="xerr" id="meErr" role="alert"></p>`;}
   if(xTab==='stickers'){const got=SAVE.stickers.length;h=`<p class="xnote">${got} of ${STICKERS.length} landmarks gobbled. Each new one is worth 25 coins.</p><div class="xgrid">`+STICKERS.map(([k,n])=>SAVE.stickers.includes(k)?`<div class="stk got"><b>★</b>${esc(n)}</div>`:'<div class="stk"><b>?</b>Not yet</div>').join('')+'</div>';}
   $('xBody').innerHTML=h;}
 $('xTabs').onclick=e=>{const b=e.target.closest('button');if(b){xTab=b.dataset.t;renderExtras();}};
 $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.act){const err=t=>{const el=$('meErr');if(el)el.textContent=t;};b.disabled=true;
+    const job=d.act==='claim'?Cloud.claim($('meName').value,$('mePin').value).then(()=>{try{localStorage.setItem('gobbleName',Cloud.player.claimed);$('name').value=Cloud.player.claimed;}catch(e){}chime();renderExtras();})
+      :Cloud.restore($('rsName').value,$('rsPin').value,cloudProfile()).then(p=>{cloudApply(p);try{localStorage.setItem('gobbleName',Cloud.player.claimed);$('name').value=Cloud.player.claimed;}catch(e){}chime();renderExtras();toast('Welcome back, '+Cloud.player.claimed+'!');});
+    job.catch(x=>{b.disabled=false;err(x.message);});return;}
   if(d.skin){SAVE.skin=d.skin;}else if(d.trail){SAVE.trail=d.trail;}
   else if(d.buy){const k=SKINS[d.buy];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.owned.push(d.buy);SAVE.skin=d.buy;chime();}
   else if(d.buyt){const k=TRAILS[d.buyt];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.trails.push(d.buyt);SAVE.trail=d.buyt;chime();}
   saveGame();renderExtras();};
 $('xClose').onclick=()=>{$('extras').classList.add('hidden');updCoins();};
-$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
+$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
 updCoins();
 
 const sw=$('swatches');
@@ -4316,7 +4354,7 @@ function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;if(+n===3)
 $('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
 $('mpBtn').onclick=()=>{initAudio();menuFriends=true;menuStep(2);};
 $('back2').onclick=()=>menuStep(1);
-$('next2').onclick=()=>{try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}menuStep(3);};
+$('next2').onclick=()=>{try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();menuStep(3);};
 $('back3').onclick=()=>menuStep(2);
 $('go3').onclick=()=>{initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 $('nextCity').onclick=()=>{initAudio();pickCity($('nextCity').dataset.v);newGame();};

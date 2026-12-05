@@ -136,7 +136,7 @@ function gobbleScore(p, st) {
 }
 let leadersCache = null, leadersAt = 0;
 function leaders() {
-  if (leadersCache && now() - leadersAt < 15000) return leadersCache;
+  if (leadersCache && now() - leadersAt < 3000) return leadersCache;
   const list = q.named.all().map(p => ({ id: p.id, name: p.claim_name, total: gobbleScore(p, q.stats.get(p.id)).total }))
     .filter(r => r.total > 0 && !badName(r.name)).sort((a, b) => b.total - a.total || a.id - b.id);
   leadersCache = list; leadersAt = now(); return list;
@@ -183,7 +183,7 @@ app.post('/api/hello', (req, res) => {
 app.put('/api/profile', (req, res) => {
   const p = auth(req, res); if (!p) return;
   const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
-  q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);   // the board catches up within 15 s
+  q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);   // the board catches up within 3 s
   res.json({ profile: prof });
 });
 

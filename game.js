@@ -4213,6 +4213,9 @@ function showChamp(){if(!Cloud.on)return;Cloud.top().catch(()=>{});Cloud.leaders
   if(!c){el.classList.add('hidden');document.title='Gobble Town';return;}
   const t=c.name+'\u2019s';el.textContent=t;el.classList.toggle('long',t.length>8);el.classList.remove('hidden');
   document.title=c.name+'\u2019s Gobble Town';$('menu').querySelector('.logo').setAttribute('aria-label',document.title);}).catch(()=>{});}
+// Keep the leader's name and the boards live: someone playing next to you sees their name take over within seconds.
+setInterval(()=>{if(!Cloud.on||document.hidden||state==='play')return;showChamp();
+  if(!$('extras').classList.contains('hidden')&&xTab==='top')Promise.all([Cloud.leaders(),Cloud.top()]).then(()=>{if(xTab==='top')renderExtras();}).catch(()=>{});},5000);
 // The name typed on the start screen is the player's name on the champions board: no sign-up, no extra step.
 let nameT=0;
 // Step 2 asks for a name and a 4-number PIN (only with the home server). The PIN brings that name, with its progress, to any device.
@@ -4341,7 +4344,7 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
         <div class="how2">#1 gets the game named after them (once they pass 500 points). Points: city won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;};
     const cities=t=>{const el=$('xCities');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');};
-    setTimeout(()=>{if(Cloud.lastLeaders)champs(Cloud.lastLeaders);if(Cloud.lastTop)cities(Cloud.lastTop);},0);   // show the last copy at once
+    queueMicrotask(()=>{if(Cloud.lastLeaders)champs(Cloud.lastLeaders);if(Cloud.lastTop)cities(Cloud.lastTop);});   // show the last copy at once
     Cloud.leaders().then(champs).catch(()=>{});
     Cloud.top().then(cities).catch(()=>{const el=$('xCities');if(el&&!Cloud.lastTop)el.textContent='Could not load scores right now.';});}
   if(xTab==='me'){const P=Cloud.player||{},nm=esc(($('name').value||'').trim().slice(0,12));

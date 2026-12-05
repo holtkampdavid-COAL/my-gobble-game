@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=11';
+import { CanvasView, paintRoads } from './canvas-view.js?v=12';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=11';
-import qrcode from './vendor/qrcode.mjs?v=11';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=12';
+import qrcode from './vendor/qrcode.mjs?v=12';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -15,7 +15,7 @@ function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,gg=n>>8&255,
 function hash(a,b,s=0){const n=Math.sin(a*127.1+b*311.7+s*74.7)*43758.5453123;return n-Math.floor(n);}
 
 /* ================= world rules (same as 2D) ================= */
-const BLOCK=320,ROAD=80,N=7,W=N*BLOCK+(N+1)*ROAD,R0=16,RMAX=170,G=0.11;
+const BLOCK=320,ROAD=80,N=10,W=N*BLOCK+(N+1)*ROAD,R0=16,RMAX=170,G=0.11;
 const T={
   cone:{w:10,d:10,h:14,pts:1}, hydrant:{w:10,d:10,h:14,pts:1}, trash:{w:14,d:14,h:16,pts:2},
   ball:{w:12,d:12,h:12,pts:1}, duck:{w:12,d:12,h:12,pts:2}, mailbox:{w:12,d:12,h:18,pts:2},
@@ -560,7 +560,7 @@ function lmFits(G,x,y,w,d,yaw){const R=Math.hypot(w,d)/2,c=Math.cos(yaw),sn=Math
     if(projSeg(x,y,sg.x1,sg.y1,sg.x2,sg.y2).d>pad)continue;const L=Math.hypot(sg.x2-sg.x1,sg.y2-sg.y1),n=Math.max(1,Math.ceil(L/8)),sh={rr:1,x,y,w,d,yaw,m:sg.w/2+SW+4};
     for(let i=0;i<=n;i++){const t=i/n;if(inShape(sg.x1+(sg.x2-sg.x1)*t,sg.y1+(sg.y2-sg.y1)*t,sh))return false;}}
   return true;}
-function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[];blocks=[];const PF=G.prof={plan:performance.now()-T0};
+function genCity(){const T0=performance.now(),C=city,G=scalePlan(C.plan());CITYGEO=G;LOTS=[];blocks=[];const PF=G.prof={plan:performance.now()-T0};
   for(const k in G.styles){const st=G.styles[k];if(!st.fill)st.fill=[['tree',1]];
     if(st.front&&!st._stk){st._stk=1;const add=st.zone==='downtown'?[['S_glass',1.4],['S_office',1.4],['S_step',.6],['S_slab',.6]]:st.zone==='shops'?[['S_apt',1.2],['S_slab',.7],['S_office',.5]]:st.zone==='park'?[]:[['S_apt',.5]];
       const tf=st.front.reduce((a,e)=>a+e[1],0);st.front=st.front.concat(add.map(([a,w])=>[a,w*tf/10]));
@@ -674,15 +674,30 @@ const band=(P,w)=>offs(P,w/2).concat(offs(P,-w/2).reverse());
 function lineAt(P,v,axis){// value of the other coordinate where a polyline crosses axis value v (axis 0: given x find y)
   for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if((a[axis]-v)*(b[axis]-v)<=0&&a[axis]!==b[axis]){const t=(v-a[axis])/(b[axis]-a[axis]);return a[1-axis]+(b[1-axis]-a[1-axis])*t;}}
   return null;}
+// Each real city is drawn in a 2880-wide plan; the map is now bigger (twice the area), so plan shapes are scaled up by SC
+// while street spacing stays the same: that gives more blocks rather than bigger ones.
+const PW=2880,SC=W/PW;
+const scPts=P=>{for(const p of P){p[0]*=SC;p[1]*=SC;}};
+function scShape(s,seen){if(!s||seen.has(s))return;seen.add(s);if(Array.isArray(s)){scPts(s);return;}if(s.r!==undefined){s.x*=SC;s.y*=SC;s.r*=SC;if(s.r0)s.r0*=SC;return;}if(s.rr){s.x*=SC;s.y*=SC;}}
+function scalePlan(G){const seen=new Set();for(const k of['land','lakes','parks','noroad'])for(const s of G[k])scShape(s,seen);
+  for(const r of G.rivers)if(!seen.has(r.pts)){seen.add(r.pts);scPts(r.pts);}
+  if(G.cemetery)scShape(G.cemetery,seen);for(const L of G.landmarks){L[1]*=SC;L[2]*=SC;}for(const c of G.clusters){c.x*=SC;c.y*=SC;c.r*=SC;c.n=Math.round(c.n*SC*SC);}
+  if(G.scramble)G.scramble=[G.scramble[0]*SC,G.scramble[1]*SC];const d=G.district;if(d)G.district=(x,y)=>d(x/SC,y/SC);return G;}
+// a scaled copy of the water and land so far, for plans that look at the mask while they are still being drawn
+function planMask(G){const cp=s=>Array.isArray(s)?s.map(p=>[p[0]*SC,p[1]*SC]):s.r!==undefined?{...s,x:s.x*SC,y:s.y*SC,r:s.r*SC,r0:s.r0&&s.r0*SC}:{...s,x:s.x*SC,y:s.y*SC};
+  buildMask({land:G.land.map(cp),lakes:G.lakes.map(cp),parks:G.parks.map(cp),rivers:G.rivers.map(r=>({...r,pts:r.pts.map(p=>[p[0]*SC,p[1]*SC])}))});}
+const pMaskAt=(x,y)=>maskAt(x*SC,y*SC),pIsLand=(x,y)=>isLand(x*SC,y*SC);
 function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noroad:[],segs:[],landmarks:[],clusters:[],styles:{}};
   // street sizes: local streets, collectors, and two-lanes-each-way arterials (boulevards get a planted median)
-  G.sid=0;G.road=(P,w=46,o)=>{w=w<=36?46:w<=42?54:w<=46?66:w<=58?76:o&&o.blvd?112:96;const sid=o&&o.sid||++G.sid;for(let i=0;i<P.length-1;i++)G.segs.push(Object.assign({x1:P[i][0],y1:P[i][1],x2:P[i+1][0],y2:P[i+1][1],w},o||{},{sid}));};
+  G.sid=0;G.road=(P,w=46,o)=>{w=w<=36?46:w<=42?54:w<=46?66:w<=58?76:o&&o.blvd?112:96;const sid=o&&o.sid||++G.sid,k=o&&o.raw?1:SC;
+    if(o&&o.clip&&!o.raw){const c=o.clip;o=Object.assign({},o,{clip:(x,y)=>c(x/SC,y/SC)});}
+    for(let i=0;i<P.length-1;i++)G.segs.push(Object.assign({x1:P[i][0]*k,y1:P[i][1]*k,x2:P[i+1][0]*k,y2:P[i+1][1]*k,w},o||{},{sid,raw:undefined}));};
   // a street grid at any angle; amp makes the streets crooked
-  G.grid=o=>{o=Object.assign({},o,{sx:o.sx+24,sy:o.sy+24,sid:++G.sid});(G.gr||(G.gr=[])).push({x:o.x,y:o.y,a:o.a||0,clip:o.clip});const c=Math.cos(o.a||0),s=Math.sin(o.a||0),P=(u,v)=>[o.x+u*c-v*s,o.y+u*s+v*c];
+  G.grid=o=>{const pc=o.clip;o=Object.assign({},o,{x:o.x*SC,y:o.y*SC,hw:o.hw*SC,hh:o.hh*SC,clip:pc&&((x,y)=>pc(x/SC,y/SC)),sx:o.sx+24,sy:o.sy+24,sid:++G.sid});(G.gr||(G.gr=[])).push({x:o.x,y:o.y,a:o.a||0,clip:o.clip});const c=Math.cos(o.a||0),s=Math.sin(o.a||0),P=(u,v)=>[o.x+u*c-v*s,o.y+u*s+v*c];
     for(const[dirU,sp,ext,span]of[[true,o.sy,o.hh,o.hw],[false,o.sx,o.hw,o.hh]]){let k=0;
       const ph=dirU?(o.phy!==undefined?o.phy:o.ph):(o.phx!==undefined?o.phx:o.ph);for(let q=-ext+(ph!==undefined?ph:srr(0,sp));q<=ext;q+=sp,k++){const art=o.ev&&k%o.ev===(o.evo||0);
         let L=dirU?[P(-span,q),P(span,q)]:[P(q,-span),P(q,span)];L=wig(L,o.amp||0,o.amp?45:200);
-        G.road(L,art?o.w2:o.w,{clip:o.clip,blvd:!!(art&&o.blvd),sid:o.sid});}}};
+        G.road(L,art?o.w2:o.w,{clip:o.clip,blvd:!!(art&&o.blvd),sid:o.sid,raw:1});}}};
   G.rotary=(x,y,r,w=46)=>{r+=16;G.road(closed(ell(x,y,r,r,0,28)),w,{free:true});G.noroad.push({x,y,r:r-5});G.parks.push({x,y,r:r-w/2-1});G.landmarks.push(['fountain',x,y,0]);};
   // patchwork of little grids, each at its own angle (London, Tokyo)
   G.yawAt=(x,y)=>{let b=null,bd=1e9;for(const s of G.gr||[]){const d=Math.hypot(x-s.x,y-s.y)-(s.R||1e9)*0;if(s.clip&&!s.clip(x,y))continue;if(d<bd){bd=d;b=s;}}return b?-b.a:0;};
@@ -690,7 +705,7 @@ function kit(seed){srand(seed);const G={land:[],lakes:[],rivers:[],parks:[],noro
       for(let j=0;j<seeds.length;j++)if(j!==i&&Math.hypot(x-seeds[j].x,y-seeds[j].y)+(o.margin||20)<d0)return false;return o.clip?o.clip(x,y):true;};
     G.grid({x:sd.x,y:sd.y,a:sd.a,hw:o.R||560,hh:o.R||560,sx:sd.sx,sy:sd.sy,w:o.w,amp:o.amp,clip});});};
   return G;}
-const seedsIn=(n,f,x0=0,y0=0,x1=W,y1=W)=>{const o=[];let g=0;while(o.length<n&&g++<n*50){const x=srr(x0,x1),y=srr(y0,y1);if(f&&!f(x,y))continue;if(o.some(p=>Math.hypot(p.x-x,p.y-y)<260))continue;o.push({x,y});}return o;};
+const seedsIn=(n,f,x0=0,y0=0,x1=PW,y1=PW)=>{const o=[];let g=0;while(o.length<n&&g++<n*50){const x=srr(x0,x1),y=srr(y0,y1);if(f&&!f(x,y))continue;if(o.some(p=>Math.hypot(p.x-x,p.y-y)<260))continue;o.push({x,y});}return o;};
 
 const PLANS={
   chicago(){const G=kit(11),AX=0;
@@ -786,11 +801,11 @@ const PLANS={
     G.parks.push(hyde,{x:1050,y:380,r:215},stj,{x:2350,y:2200,r:180},{x:500,y:2250,r:160});
     G.noroad.push(hyde,{x:1050,y:380,r:209},stj,{x:2350,y:2200,r:170},{x:500,y:2250,r:150});
     G.lakes.push(band(crv([[400,960],[560,920],[720,985]],4),44),ell(1000,1322,60,16,-.08,20));
-    buildMask(G);const seeds=seedsIn(19,(x,y)=>maskAt(x,y)!==2).map(s=>({x:s.x,y:s.y,a:srr(-.7,.7),sx:srr(185,225),sy:srr(190,235)}));
+    planMask(G);const seeds=seedsIn(19,(x,y)=>pMaskAt(x,y)!==2).map(s=>({x:s.x,y:s.y,a:srr(-.7,.7),sx:srr(185,225),sy:srr(190,235)}));
     G.patches(seeds,{R:520,w:40,amp:9,margin:10});
     for(const s of[-1,1])G.road(offs(th,s*112),48);                                   // embankments
-    for(let i=0;i<8;i++){const a=i/8*TAU+.3;G.road(wig([[1950+Math.cos(a)*40,1040+Math.sin(a)*40],[1950+Math.cos(a)*2300,1040+Math.sin(a)*2300]],38,60),58,{bridge:true,clip:(x,y)=>maskAt(x,y)!==0});}
-    G.road(closed(ell(1500,1150,1180,1000,0,40,.04)),64,{bridge:true,clip:(x,y)=>maskAt(x,y)!==0});            // ring road
+    for(let i=0;i<8;i++){const a=i/8*TAU+.3;G.road(wig([[1950+Math.cos(a)*40,1040+Math.sin(a)*40],[1950+Math.cos(a)*2300,1040+Math.sin(a)*2300]],38,60),58,{bridge:true,clip:(x,y)=>pMaskAt(x,y)!==0});}
+    G.road(closed(ell(1500,1150,1180,1000,0,40,.04)),64,{bridge:true,clip:(x,y)=>pMaskAt(x,y)!==0});            // ring road
     G.road(wig([[880,690],[1500,700],[1900,780]],10),56);                              // Oxford St
     G.road([[880,690],[905,1240]],58);                                                // Park Lane
     G.road(closed(ell(1050,380,229,229,0,32)),44,{free:true});                        // Outer Circle
@@ -814,12 +829,12 @@ const PLANS={
     G.parks.push({x:1250,y:1150,r:188});G.lakes.push({x:1250,y:1150,r:240,r0:190});G.noroad.push({x:1250,y:1150,r:252});
     const temple=[[1790,360],[2010,360],[2010,590],[1790,590]];G.parks.push(temple,{x:880,y:1950,r:165},ell(500,1300,170,125,.3));
     G.noroad.push(temple,{x:880,y:1950,r:155},ell(500,1300,160,115,.3));
-    const dry=(x,y)=>maskAt(x,y)!==0;
+    const dry=(x,y)=>pMaskAt(x,y)!==0;
     G.road(closed(ell(1250,1150,292,292,0,32)),54,{free:true});                      // around the palace moat
     G.road(closed(ell(...C0,830,800,0,48,.035)),60,{bridge:true,clip:dry});          // Yamanote ring
     G.road(closed(ell(...C0,1350,1300,0,56,.03)),60,{bridge:true,clip:dry});
     for(let i=0;i<8;i++){const a=i/8*TAU+.2;G.road(wig([[1250+Math.cos(a)*292,1150+Math.sin(a)*292],[1250+Math.cos(a)*2400,1150+Math.sin(a)*2400]],25,60),62,{bridge:true,clip:dry});}
-    buildMask(G);const seeds=seedsIn(26,(x,y)=>isLand(x,y)&&Math.hypot(x-1250,y-1150)>320).map(s=>({x:s.x,y:s.y,a:srr(-.8,.8),sx:srr(165,200),sy:srr(165,200)}));
+    planMask(G);const seeds=seedsIn(26,(x,y)=>pIsLand(x,y)&&Math.hypot(x-1250,y-1150)>320).map(s=>({x:s.x,y:s.y,a:srr(-.8,.8),sx:srr(165,200),sy:srr(165,200)}));
     G.patches(seeds,{R:480,w:36,amp:5,margin:10,clip:dry});
     G.road([[1950,2150],[2330,2330]],56,{bridge:true});                               // Rainbow Bridge
     G.landmarks.push(['castle',1250,1150,0],['pagoda',1900,430,0],['torii',1900,548,0],['tokyotower',880,1950,0],['skytree',2420,560,0]);
@@ -3862,7 +3877,7 @@ function resetStar(){starMusicStop();if(typeof STAR_LIGHT!=='undefined')STAR_LIG
 function spawnStar(){for(let t=0;t<40;t++){const p=randRoadPt();if(!p)break;const x=clamp(p[0],150,W-150),y=clamp(p[1],150,W-150);
     if(holes.some(h=>h.alive&&Math.hypot(h.x-x,h.y-y)<h.r+450))continue;
     if(objs.some(o=>!o.gone&&!o.eaten&&o.h>14&&Math.abs(o.x-x)<o.w/2+35&&Math.abs(o.y-y)<o.d/2+35))continue;STAR={x,y,age:0};if(!starMesh)starMesh=makeStarMesh();starMesh.visible=true;
-    toast('A SUPER STAR appeared!');return;}
+    toast('A SUPER STAR appeared!');starArrive();return;}
   starNext=5;}
 function grabStar(h){STAR=null;if(starMesh)starMesh.visible=false;if(MP.on&&MP.host)mpSend({t:'sg',id:h.pid});starNext=rnd(35,60);h.starT=STAR_DUR;
   for(let i=0;i<70;i++){const a=Math.random()*TAU,sp=h.r*(.8+Math.random()*1.6);spk(h.x,h.r*.4,h.y,Math.cos(a)*sp,h.r*(.6+Math.random()*1.4),Math.sin(a)*sp,STAR_PAL[i%STAR_PAL.length],clamp(h.r*.3,8,60),.8+Math.random()*.6);}
@@ -3891,6 +3906,20 @@ function spkUpdate(dt){if(!spkPts)return;for(let i=0;i<SPK_N;i++){if(SPK.life[i]
   const g=spkPts.geometry;g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true;g.attributes.aSize.needsUpdate=true;}
 const STAR_LIGHT=new THREE.PointLight('#ffd23f',0,1,1.2);scene.add(STAR_LIGHT);
 function starFxEl(){let e=$('starFx');if(!e){e=document.createElement('div');e.id='starFx';document.body.appendChild(e);const f=document.createElement('div');f.id='starFlash';document.body.appendChild(f);}return e;}
+// the star's arrival: the whole screen flashes in colours and fireworks burst across it, with a boom, so nobody misses it
+function starArrive(){if(state!=='play')return;let fw=$('fw');if(!fw){fw=document.createElement('div');fw.id='fw';document.body.appendChild(fw);}
+  fw.innerHTML='';fw.classList.remove('go');void fw.offsetWidth;fw.classList.add('go');
+  const cols=['#ffd23f','#ff5a6a','#5ff0a0','#5fc8ff','#ff9ff3','#ffffff'];
+  for(let b=0;b<5;b++){const bx=10+Math.random()*80,by=12+Math.random()*55,dl=b*.22+Math.random()*.1,c1=cols[b%cols.length],c2=cols[(b+2)%cols.length];
+    for(let i=0;i<22;i++){const a=i/22*TAU+Math.random()*.2,d=90+Math.random()*90,e=document.createElement('i');
+      e.style.cssText=`left:${bx}%;top:${by}%;--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px;background:${i%2?c1:c2};box-shadow:0 0 10px 2px ${c1};animation-delay:${dl}s`;fw.appendChild(e);}}
+  clearTimeout(starArrive.t);starArrive.t=setTimeout(()=>{fw.classList.remove('go');fw.innerHTML='';},2600);
+  buzz(120);shake=Math.max(shake||0,6);fireworkSound();}
+function fireworkSound(){if(!AC||muted)return;const t=AC.currentTime;
+  for(let b=0;b<3;b++){const t0=t+b*.3,o=AC.createOscillator(),v=AC.createGain();o.type='sine';o.frequency.setValueAtTime(900,t0);o.frequency.exponentialRampToValueAtTime(2400,t0+.22);
+    v.gain.setValueAtTime(.04,t0);v.gain.exponentialRampToValueAtTime(.001,t0+.24);o.connect(v).connect(AC.destination);o.start(t0);o.stop(t0+.25);
+    const n=AC.createBufferSource(),len=AC.sampleRate*.6|0,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+    n.buffer=buf;const g=AC.createGain();g.gain.value=.22;n.connect(g).connect(AC.destination);n.start(t0+.24);}}
 function starFlash(){starFxEl();const f=$('starFlash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');}
 // original power-up loop: I-vi-IV-V in C, square-wave arpeggio over a bouncing triangle bass
 const STARM={on:false,next:0,step:0,id:null},SM_CH=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],SM_ARP=[0,1,2,3,2,1,3,2];
@@ -4205,7 +4234,7 @@ function netHole(h,dt){const b=h.buf,now=performance.now();
   const sp=(100+(player||h).r*1.6)*dt||1;h.mvx=clamp((x-h.x)/sp,-1,1);h.mvy=clamp((y-h.y)/sp,-1,1);
   h.x=x;h.y=y;h.alive=A.alive;if(!h.alive)h.starT=0;}
 function mpStar(s){if(performance.now()<MP.starGone)return;
-  if(s&&!STAR){STAR={x:s[0],y:s[1],age:s[2]};if(!starMesh)starMesh=makeStarMesh();starMesh.visible=true;toast('A SUPER STAR appeared!');}
+  if(s&&!STAR){STAR={x:s[0],y:s[1],age:s[2]};if(!starMesh)starMesh=makeStarMesh();starMesh.visible=true;toast('A SUPER STAR appeared!');starArrive();}
   else if(!s&&STAR){STAR=null;if(starMesh)starMesh.visible=false;}}
 function mpHandle(m,from){if(!MP.on||!m||typeof m!=='object')return;
   switch(m.t){

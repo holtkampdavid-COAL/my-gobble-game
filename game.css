@@ -262,3 +262,10 @@
 #menu .mapc.shake{animation:lockshake .35s}
 @keyframes lockshake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 #nextCity{margin-bottom:10px}
+
+/* ---------- star arrival: full-screen colour flash + firework bursts ---------- */
+#fw{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;overflow:hidden}
+#fw.go{display:block;animation:fwflash 1.5s ease-out forwards}
+@keyframes fwflash{0%{background:rgba(255,255,255,.9)}12%{background:rgba(255,210,63,.55)}28%{background:rgba(255,90,106,.45)}44%{background:rgba(95,200,255,.4)}62%{background:rgba(255,159,243,.3)}100%{background:rgba(255,255,255,0)}}
+#fw i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;opacity:0;animation:fwspark 1.3s cubic-bezier(.15,.7,.3,1) both}
+@keyframes fwspark{0%{opacity:1;transform:translate(0,0) scale(1.4)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 60px)) scale(.4)}}

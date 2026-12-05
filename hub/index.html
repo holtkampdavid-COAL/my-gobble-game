@@ -36,8 +36,6 @@ a.card:active{transform:translateY(5px);box-shadow:0 1px 0 #1d2450}
 .feat img{width:92px;height:92px;border-radius:20px;border:3px solid #1d2450;flex:none}
 .feat b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:27px;line-height:1}
 .feat small{display:block;font-weight:800;font-size:13px;color:#4a5170;margin-top:4px}
-.crown{display:inline-flex;align-items:center;gap:5px;margin-top:7px;background:#ffd23f;border:2px solid #1d2450;border-radius:99px;padding:3px 10px;font-weight:900;font-size:12px}
-.crown:empty{display:none}
 .play{display:block;text-align:center;text-decoration:none;font-family:"Lilita One",sans-serif;font-size:34px;letter-spacing:1px;color:#fff;
   background:linear-gradient(#3fe08a,#16b45f);border:4px solid #1d2450;border-radius:22px;box-shadow:0 6px 0 #0d6b3a,0 6px 0 4px #1d2450;padding:10px;
   -webkit-text-stroke:2px #1d2450;paint-order:stroke fill;animation:pulse 1.6s ease-in-out infinite}
@@ -76,19 +74,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // The first game is the big one with the PLAY button; the rest get cards; then "coming soon" spots.
 const [top, ...rest] = GAMES;
 const soon = ['<div class="card soon"><i>🚧</i>Next game<br>coming soon</div>', '<div class="card soon"><i>💡</i>Got an idea?<br>Tell David!</div>'];
-const card = g => `<a class="card feat" href="${url(g)}"><img src="${g.img}" alt=""><div><b class="gname">${esc(g.name)}</b><small>${esc(g.about)}</small><span class="crown"></span></div></a>`;
+const card = g => `<a class="card feat" href="${url(g)}"><img src="${g.img}" alt=""><div><b class="gname">${esc(g.name)}</b><small>${esc(g.about)}</small></div></a>`;
 document.getElementById('games').outerHTML =
   card(top) + `<a class="play" href="${url(top)}">PLAY!</a>` +
   (rest.length ? rest.map(card).join('') : '') +
   `<div class="row">${soon.slice(0, rest.length % 2 ? 1 : 2).join('')}</div>`;
 
-// Each game is named after whoever is #1 on its score board: "Sam's Gobble Town".
-const cards = document.querySelectorAll('.feat');
-GAMES.forEach((g, i) => fetch(url(g) + 'api/leaders').then(r => r.json()).then(L => {
-  const c = L.champion; if (!c) return;
-  cards[i].querySelector('.gname').textContent = c.name + '’s ' + g.name;
-  cards[i].querySelector('.crown').textContent = c.standIn ? '👑 Score over ' + c.need + ' to rename it' : '👑 ' + c.name + ' is #1 · ' + Number(c.total || 0).toLocaleString() + ' pts';
-}).catch(() => {}));
 
 // The live city behind everything. Skipped for people who turn off motion, and on slow "save data" connections.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);

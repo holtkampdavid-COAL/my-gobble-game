@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS scores(
 );
 CREATE INDEX IF NOT EXISTS scores_city ON scores(city, score DESC);
 CREATE INDEX IF NOT EXISTS scores_player ON scores(player_id);
+CREATE INDEX IF NOT EXISTS scores_top ON scores(city, boost, player_id, score);
 -- extra phones of a player (after a name + PIN restore) point at the same player
 CREATE TABLE IF NOT EXISTS devices(token_hash TEXT PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id), at INTEGER NOT NULL);
 `);
@@ -182,7 +183,7 @@ app.post('/api/hello', (req, res) => {
 app.put('/api/profile', (req, res) => {
   const p = auth(req, res); if (!p) return;
   const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
-  q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id); leadersCache = null;
+  q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);   // the board catches up within 15 s
   res.json({ profile: prof });
 });
 
@@ -197,7 +198,7 @@ app.post('/api/score', (req, res) => {
   const secs = Math.max(0, Math.min(1800, Math.round(+b.secs || 0)));
   q.addScore.run(p.id, badName(name) ? 'Player' : name, city, score, Math.max(1, Math.min(8, +b.place || 1)),
     Math.max(1, Math.min(8, +b.players || 1)), b.mode === 'normal' ? 'normal' : 'easy', boost, b.friends ? 1 : 0, now(), secs);
-  leadersCache = null;
+  leadersCache = null; topCache = null;
   res.json({ ok: true });
 });
 
@@ -211,10 +212,11 @@ app.get('/api/leaders', (req, res) => {
   res.json({ champion: champ, list: L.slice(0, 20).map(r => ({ name: r.name, total: r.total })), points: POINTS });
 });
 
+// Best round in each city. Kept in memory until a new score comes in.
+let topCache = null;
 app.get('/api/top', (req, res) => {
-  const out = {};
-  for (const c of CITIES) out[c] = q.top.all(c).map(r => ({ name: r.name, score: r.score }));
-  res.json(out);
+  if (!topCache) { topCache = {}; for (const c of CITIES) topCache[c] = q.top.all(c).map(r => ({ name: r.name, score: r.score })); }
+  res.json(topCache);
 });
 
 // The name typed on the start screen becomes the player's name on the champions board, with no extra step.
@@ -334,8 +336,13 @@ app.use((req, res, next) => (BLOCK.test(req.path) ? res.status(404).end() : next
 app.use(express.static(GAME_DIR, {
   index: 'index.html', dotfiles: 'ignore',
   setHeaders(res, file) {
+    // Pages and version.json are always checked, so a new version shows at once. Files asked for with ?v=N
+    // (game.js, game.css...) never change under that address, so phones keep them for a year; the vendored
+    // libraries (three.js, Rapier, 2.8 MB) are fixed versions, kept 30 days; pictures and fonts a day.
     if (/\.(html|json)$/.test(file)) res.set('Cache-Control', 'no-cache');
-    else res.set('Cache-Control', 'public, max-age=600');
+    else if (/[?&]v=\d/.test(res.req.originalUrl)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (/[\\/]vendor[\\/]/.test(file)) res.set('Cache-Control', 'public, max-age=2592000');
+    else res.set('Cache-Control', 'public, max-age=86400');
   },
 }));
 

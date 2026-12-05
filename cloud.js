@@ -10,7 +10,7 @@ async function call(method, path, body) {
     headers: Object.assign({ 'content-type': 'application/json' }, token ? { 'x-gobble-token': token } : {}),
     body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || 'The game server had a problem. Try again.'); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(j.error || 'The game server had a problem. Try again.'); e.status = r.status; e.data = j; throw e; }
   return j;
 }
 function keep(t) { if (!t) return; token = t; try { localStorage.setItem(KEY, t); } catch (e) {} }
@@ -41,7 +41,7 @@ export const Cloud = {
   async top() { return call('GET', 'top'); },
   async leaders() { return call('GET', 'leaders'); },
   async refresh(profile) { const p = await call('POST', 'hello', { profile }); this.player = p; return p; },
-  async setName(name) { const p = await call('POST', 'name', { name }); this.player = Object.assign(this.player || {}, p); return p; },
+  async setName(name, pin, check) { const p = await call('POST', 'name', { name, pin, check: !!check }); this.player = Object.assign(this.player || {}, p); return p; },
   // multiplayer lobby
   async mmJoin(name, color) { return call('POST', 'mm/join', { name, color }); },
   async mmPoll(lobby, extra) { return call('POST', 'mm/poll', Object.assign({ lobby }, extra || {})); },

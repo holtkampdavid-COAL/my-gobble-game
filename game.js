@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=23';
+import { CanvasView, paintRoads } from './canvas-view.js?v=24';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=23';
-import { Cloud } from './cloud.js?v=23';
-import qrcode from './vendor/qrcode.mjs?v=23';
-import { GEO } from './city-geo.js?v=23';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=24';
+import { Cloud } from './cloud.js?v=24';
+import qrcode from './vendor/qrcode.mjs?v=24';
+import { GEO } from './city-geo.js?v=24';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3665,6 +3665,7 @@ function endGame(){
   mpOverButtons();$('over').classList.remove('hidden');['topl','timer','board','pause'].forEach(i=>$(i).classList.add('hidden'));
   for(const h of holes)if(h.m)h.m.el.style.display='none';
   chime();
+  if(skinQ.length)setTimeout(skinPopNext,1200);
 }
 function updateHud(){
   const m=Math.max(0,Math.ceil(timeLeft)),t=$('timer');if(winBy==='score'){const lead=Math.max(...holes.map(h=>h.score));t.textContent=Math.min(player.score,goal)+' / '+goal;t.classList.toggle('low',lead>=goal*.85&&rank()[0]!==player);}
@@ -4214,16 +4215,54 @@ function showChamp(){if(!Cloud.on)return;Cloud.leaders().then(L=>{const c=L.cham
   document.title=c.name+'\u2019s Gobble Town';$('menu').querySelector('.logo').setAttribute('aria-label',document.title);}).catch(()=>{});}
 // The name typed on the start screen is the player's name on the champions board: no sign-up, no extra step.
 let nameT=0;
-function boardName(now){if(!Cloud.on)return;clearTimeout(nameT);nameT=setTimeout(()=>{const n=$('name').value.trim(),el=$('nameMsg');
-  if(!nameOk()){el.className='namemsg';el.textContent='Your name goes on the champions board.';return;}
-  Cloud.setName(n).then(P=>{el.className='namemsg ok';el.textContent=P.rank===1?'You are #1! The game is named after you.':P.rank?'You are #'+P.rank+' on the champions board.':'Your progress is saved as '+P.claimed+'.';showChamp();})
-    .catch(e=>{el.className='namemsg bad';el.textContent=e.message;});},now?0:700);}
+// Step 2 asks for a name and a 4-number PIN (only with the home server). The PIN brings that name, with its progress, to any device.
+// NAME.state: '' not checked yet, 'ok' this device owns the name and it has a PIN, 'new' free (or ours) but needs a PIN,
+// 'taken' someone has it with a PIN (the right PIN brings it here), 'blocked' someone has it with no PIN, 'bad' not allowed.
+const NAME={state:'',name:''};
+function namePinUI(show){$('namePin').classList.toggle('hidden',!show);}
+function nameSay(t,cls){const el=$('nameMsg');el.className='namemsg'+(cls?' '+cls:'');el.textContent=t;}
+function playingAs(P){return P.rank===1&&P.total>500?'✓ You are #1! The game is named after you.':P.rank?'✓ Playing as '+P.claimed+' (#'+P.rank+' on the champions board).':'✓ Playing as '+P.claimed+'.';}
+function checkName(){const n=$('name').value.trim();
+  if(!Cloud.on)return Promise.resolve();
+  if(!nameOk()){NAME.state='';namePinUI(false);nameSay('Your name goes on the champions board.');return Promise.resolve();}
+  return Cloud.setName(n,'',true).then(P=>{if($('name').value.trim()!==n)return;NAME.name=n;
+      if(P.status==='mine'&&P.mineHasPin){NAME.state='ok';namePinUI(false);nameSay(playingAs(P),'ok');showChamp();return;}
+      NAME.state='new';namePinUI(true);nameSay('Pick a 4-number PIN. It lets you play as '+n+' on any device.');})
+    .catch(e=>{if($('name').value.trim()!==n)return;const d=e.data||{};NAME.name=n;
+      NAME.state=d.taken?(d.hasPin?'taken':'blocked'):'bad';namePinUI(NAME.state==='taken');
+      nameSay(NAME.state==='taken'?d.name+' is taken. If that’s you, type your PIN.':NAME.state==='blocked'?'Someone already has the name '+d.name+'. Pick another name.':e.message,'bad');});}
+function boardName(now){if(!Cloud.on)return;clearTimeout(nameT);NAME.state='';nameT=setTimeout(checkName,now?0:700);}
+// Is the name ready to play? Saves a new name with its PIN, or brings a taken name here with the right PIN. (Always yes without the home server.)
+let nameBusy=null;
+async function nameReady(quiet){if(!nameOk())return false;if(!Cloud.on)return true;
+  if(nameBusy)return nameBusy;
+  nameBusy=(async()=>{clearTimeout(nameT);const n=$('name').value.trim();
+    if(!NAME.state||NAME.name!==n)await checkName();
+    if(NAME.state==='ok')return true;
+    if(NAME.state!=='new'&&NAME.state!=='taken')return false;
+    const pin=$('namePinIn').value.trim();
+    if(!/^\d{4}$/.test(pin)){if(!quiet)nameSay(NAME.state==='taken'?'Type the 4-number PIN for '+n+'.':'Pick a 4-number PIN for '+n+'.','bad');return false;}
+    try{if(NAME.state==='taken'){cloudApply(await Cloud.restore(n,pin,cloudProfile()));toast('Welcome back, '+n+'!');}
+      else{await Cloud.setName(n,pin);toast('Saved! Use PIN '+pin+' to play as '+n+' on any device.');}
+      chime();$('namePinIn').value='';await checkName();return NAME.state==='ok';}
+    catch(e){nameSay(e.message,'bad');return false;}})();
+  try{return await nameBusy;}finally{nameBusy=null;}}
+$('namePinIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('next2').click();});
 $('name').addEventListener('input',()=>boardName());
 $('dice').addEventListener('click',()=>boardName(true));
 if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();boardName(true);$('mpBtn').textContent='Multiplayer';qmBanner();
   document.body.classList.add('cloud');cloudApply(p);});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
-function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(s.name);}return got;}
+function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(id);}return got;}
+// After a win that gives a new skin: a popup shows it and asks to equip it (it is used from the next round).
+let skinQ=[];
+function skinPopNext(){const id=skinQ.shift(),w=$('skinPop');if(!id){w.classList.add('hidden');return;}const k=SKINS[id];
+  $('skinPv').style.cssText=`background-image:url(${skinTex(id).image.toDataURL()})`;$('skinName').textContent=k.name;
+  const pv=$('skinPv');pv.style.animation='none';void pv.offsetWidth;pv.style.animation='';
+  w.dataset.skin=id;w.classList.remove('hidden');chime();}
+$('skinEquip').onclick=()=>{const id=$('skinPop').dataset.skin;SAVE.skin=id;saveGame();toast(SKINS[id].name+' is on! You\u2019ll have it next round.');skinPopNext();};
+$('skinLater').onclick=()=>skinPopNext();
+$('skinInv').onclick=()=>{skinQ=[];$('skinPop').classList.add('hidden');openExtras('skins');};
 // three challenges a day, the same for everyone on that date
 function dailyList(){const d=today();if(SAVE.daily&&SAVE.daily.date===d)return SAVE.daily.list;
   let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;const r=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296;};
@@ -4255,7 +4294,7 @@ function burp(size){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscil
 function rewardsEnd(pos,rk){const base=Math.round(player.score/(40*(PMUL||1))),bonus=[25,12,6,0][pos-1]||0,earn=Math.max(5,Math.min(150,base)+bonus);SAVE.coins+=earn;
   let stars=0;if(!MP.on&&pos===1){const second=rk[1]?Math.max(1,rk[1].score):1,ratio=player.score/second;stars=ratio>=2?3:ratio>=1.5?2:1;
     const was=SAVE.stars[cityId]||0;if(stars>was)SAVE.stars[cityId]=stars;dailyBump('win',cityId);}
-  dailyBump('level',player.lvl);for(const n of cityUnlockedSkins())roundNews.push('New skin unlocked: '+n+'!');saveGame();
+  dailyBump('level',player.lvl);const ns=cityUnlockedSkins();for(const id of ns)roundNews.push('New skin unlocked: '+SKINS[id].name+'!');skinQ.push(...ns);saveGame();
   return{earn,stars};}
 // skin look: a patterned rim drawn on a small canvas
 const SKIN_TEX={};
@@ -4285,7 +4324,7 @@ function trailEmit(h,dt){const tr=TRAILS[h.trail];if(!tr||!tr.cols||!h.alive||!d
 /* ================= menu wiring ================= */
 // ---------- the Skins / Trails / Daily / Stickers screen ----------
 let xTab='skins';
-function updCoins(){$('coinN').textContent=SAVE.coins;$('coinN2').textContent=SAVE.coins;$('xDailyDot').classList.toggle('hidden',dailyList().every(c=>c.done));}
+function updCoins(){$('coinN').textContent=SAVE.coins;$('coinN2').textContent=SAVE.coins;const dd=dailyList().every(c=>c.done);$('xDailyDot').classList.toggle('hidden',dd);$('chalDot').classList.toggle('hidden',dd);}
 function openExtras(t){cityUnlockedSkins();xTab=t||xTab;$('extras').classList.remove('hidden');renderExtras();}
 function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===xTab));let h='';
   if(xTab==='skins'){h='<p class="xnote">Win a city to get its skin for free. Others cost coins.</p><div class="xgrid">'+Object.entries(SKINS).map(([id,k])=>{const own=SAVE.owned.includes(id),on=SAVE.skin===id;
@@ -4300,11 +4339,11 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
   if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best round in each city (without a points boost).</p><div id="xTop">Loading…</div>';
     Cloud.leaders().then(L=>{const el=$('xChamps');if(!el)return;const P=L.points;
       el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
-        <div class="how2">#1 gets the game named after them. Points: city won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;}).catch(()=>{});
+        <div class="how2">#1 gets the game named after them (once they pass 500 points). Points: city won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;}).catch(()=>{});
     Cloud.top().then(t=>{const el=$('xTop');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');})
       .catch(e=>{const el=$('xTop');if(el)el.textContent='Could not load scores right now.';});}
   if(xTab==='me'){const P=Cloud.player||{},nm=esc(($('name').value||'').trim().slice(0,12));
-    h=`<div class="xme"><b>Your Gobble Score</b><span class="total">${(P.total||0).toLocaleString()}</span><small>${P.rank?(P.rank===1?'You are #1! The game is named after you.':'You are #'+P.rank+' on the champions board.'):'Play a round to get on the champions board. #1 gets the game named after them!'}</small></div>`+
+    h=`<div class="xme"><b>Your Gobble Score</b><span class="total">${(P.total||0).toLocaleString()}</span><small>${P.rank?(P.rank===1?(P.total>500?'You are #1! The game is named after you.':'You are #1! Get past 500 points and the game is named after you.'):'You are #'+P.rank+' on the champions board.'):'Play a round to get on the champions board. #1 gets the game named after them!'}</small></div>`+
       `<p class="xnote">${P.games?'You have played '+P.games+' round'+(P.games===1?'':'s')+(P.minutes?' ('+P.minutes+' min)':'')+' and won '+(P.wins||0)+'. ':''}This phone saves your coins, cities and stickers on the Gobble Town server automatically.</p>`+
       (P.claimed&&P.hasPin?`<div class="xme"><b>Saved as ${esc(P.claimed)}</b><small>On another phone, open Me, tap “I played before”, and type ${esc(P.claimed)} and your PIN.</small></div>`
         :`<div class="xme"><b>Playing on another phone too?</b><small>${P.claimed?'Your progress is saved as '+esc(P.claimed)+'. ':''}Add a 4-number PIN to bring it to another phone.</small>
@@ -4326,7 +4365,7 @@ $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)retu
   else if(d.buyt){const k=TRAILS[d.buyt];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.trails.push(d.buyt);SAVE.trail=d.buyt;chime();}
   saveGame();renderExtras();};
 $('xClose').onclick=()=>{$('extras').classList.add('hidden');updCoins();};
-$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xTop').onclick=()=>{initAudio();openExtras('top');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
+$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xTop').onclick=()=>{initAudio();openExtras('top');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('chalBtn').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
 updCoins();
 
 const sw=$('swatches');
@@ -4373,16 +4412,17 @@ function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;if(+n===3)
 $('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
 const QM={on:false,lobby:null,timer:0,view:null,busy:false,startAt:0,lastJoin:'',going:false,pending:false};
 $('mpBtn').onclick=()=>{initAudio();menuFriends=true;
-  if(Cloud.on){if(nameOk()){qmStart();return;}QM.pending=true;}   // home server: straight into the lobby (after a name)
+  if(Cloud.on){QM.pending=true;nameReady(true).then(ok=>{if(ok){QM.pending=false;qmStart();}else menuStep(2);});return;}   // home server: straight into the lobby (after a name)
   menuStep(2);};
 $('back2').onclick=()=>{QM.pending=false;menuStep(1);};
 // everyone types a name before playing (it is their name on the champions board)
 const nameOk=()=>{const n=$('name').value.trim();return n.length>=2&&n.toLowerCase()!=='me';};
+function nameShake(){const pinOn=!$('namePin').classList.contains('hidden'),i=pinOn?$('namePinIn'):$('name');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
 function needName(){const el=$('nameMsg'),i=$('name');el.className='namemsg bad';el.textContent='Type your name first (at least 2 letters).';
   i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
-$('next2').onclick=()=>{if(!nameOk())return needName();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}menuStep(3);};
+$('next2').onclick=async()=>{if(!nameOk())return needName();if(!(await nameReady()))return nameShake();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}menuStep(3);};
 $('back3').onclick=()=>menuStep(2);
-$('go3').onclick=()=>{if(!nameOk()){menuStep(2);return needName();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
+$('go3').onclick=async()=>{if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 $('nextCity').onclick=()=>{initAudio();pickCity($('nextCity').dataset.v);newGame();};
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
 $('toMenu').onclick=()=>{updCoins();showChamp();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';

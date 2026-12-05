@@ -337,7 +337,7 @@ html.bgmode,html.bgmode body{pointer-events:none}
 #menu .namemsg{margin:6px 0 0;min-height:1.2em;font-size:13px;font-weight:900;color:#4a5170}
 #menu .namemsg.ok{color:#1e8449}#menu .namemsg.bad{color:#c0392b}
 body:not(.cloud) #menu .namemsg{display:none}
-#menu #name.shake{animation:nshake .4s}@keyframes nshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+#menu #name.shake,#menu #namePinIn.shake{animation:nshake .4s}@keyframes nshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu .xbtn.xlead{background:#ffd23f}
 /* multiplayer lobby */
@@ -354,3 +354,17 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu .qmbanner.hidden{display:none}
 @keyframes qmlive{70%{box-shadow:0 0 0 10px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
 @keyframes qmbob{50%{transform:translateY(-3px)}}
+#menu .namepin{display:flex;gap:8px;margin:6px 0 2px}
+#menu .namepin.hidden{display:none}
+#menu .namepin input{flex:1;min-width:0;border:3px solid #1d2450;border-radius:12px;padding:8px 10px;font:inherit;font-size:18px;font-weight:900;letter-spacing:4px;text-align:center;color:#1d2450}
+#menu .namepin button{flex:1;border:3px solid #1d2450;border-radius:12px;background:#ffd23f;color:#1d2450;font:inherit;font-weight:900;font-size:16px;box-shadow:0 3px 0 #1d2450;cursor:pointer}
+#menu .namepin button:disabled{opacity:.6}
+#menu .namepin input::placeholder{letter-spacing:0;font-weight:700}
+#skinPop{z-index:60}
+.skinpop{text-align:center}
+.skinpop .spv{width:140px;height:140px;margin:14px auto 6px;border-radius:50%;background-size:auto 100%;background-repeat:repeat-x;position:relative;box-shadow:0 4px 0 #1d2450;animation:skinpop .5s cubic-bezier(.3,1.6,.5,1)}
+.skinpop .spv:after{content:'';position:absolute;inset:24px;border-radius:50%;background:radial-gradient(circle,#2a0710 55%,#5a0a22)}
+.skinpop .sub{font-size:22px;font-weight:900}
+@keyframes skinpop{from{transform:scale(.2) rotate(-90deg)}to{transform:none}}
+#menu .friends.chal{margin-top:12px;min-height:50px;font-size:19px;background:linear-gradient(180deg,#fff6c9 0%,#ffe27a 100%)}
+#extras{z-index:50}

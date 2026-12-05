@@ -87,7 +87,7 @@ const cards = document.querySelectorAll('.feat');
 GAMES.forEach((g, i) => fetch(url(g) + 'api/leaders').then(r => r.json()).then(L => {
   const c = L.champion; if (!c) return;
   cards[i].querySelector('.gname').textContent = c.name + '’s ' + g.name;
-  cards[i].querySelector('.crown').textContent = '👑 ' + c.name + ' is #1 · ' + Number(c.total || 0).toLocaleString() + ' pts';
+  cards[i].querySelector('.crown').textContent = c.standIn ? '👑 Score over ' + c.need + ' to rename it' : '👑 ' + c.name + ' is #1 · ' + Number(c.total || 0).toLocaleString() + ' pts';
 }).catch(() => {}));
 
 // The live city behind everything. Skipped for people who turn off motion, and on slow "save data" connections.

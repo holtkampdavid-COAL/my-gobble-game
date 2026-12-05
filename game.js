@@ -1,8 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=9';
+import { CanvasView, paintRoads } from './canvas-view.js?v=10';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS } from './net.js?v=9';
-import qrcode from './vendor/qrcode.mjs?v=9';
+import { Net, cleanCode, MAX_GUESTS } from './net.js?v=10';
+import qrcode from './vendor/qrcode.mjs?v=10';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3833,7 +3833,7 @@ function startFall(o,h){const dx=h.x-o.x,dy=h.y-o.y,d=Math.hypot(dx,dy);
   o.fall={h,t:0,dur:.5+o.r*.007,ax,az,t0:Math.max(0,o.tilt)};}
 
 /* ================= SUPER STAR: random power-up; 15 s of invincibility + eat any hole ================= */
-let STAR=null,starNext=25,starMesh=null;const STAR_DUR=25,STAR_LIFE=25;
+let STAR=null,starNext=25,starMesh=null;const STAR_DUR=15,STAR_LIFE=25;
 function starGeo(){const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i/10*Math.PI*2+Math.PI/2,r=i%2?.45:1;const x=Math.cos(a)*r,y=Math.sin(a)*r;i?s.lineTo(x,y):s.moveTo(x,y);}s.closePath();
   const g=new THREE.ExtrudeGeometry(s,{depth:.32,bevelEnabled:true,bevelThickness:.16,bevelSize:.12,bevelSegments:3});g.center();return g;}
 function makeStarMesh(){const grp=new THREE.Group();

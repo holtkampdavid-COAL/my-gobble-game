@@ -231,3 +231,7 @@
 .mpbots input{width:20px;height:20px}
 .mperr{min-height:0;margin:10px 0 0;color:#d8344f;font-weight:800;font-size:14px}
 .mperr:empty{display:none}
+.mpqr{width:min(64vw,220px);margin:6px auto 4px;background:#fff;border-radius:14px;border:3px solid #1d2450;padding:4px;line-height:0}
+.mpqr svg{width:100%;height:auto;display:block}
+.mpshare{width:100%;margin-top:6px}
+@media (max-height:700px){.mpqr{width:min(40vw,140px)}.mpcode{font-size:36px}#mpHint{display:none}.mplist div{padding:5px 10px;font-size:15px;margin:3px 0}#mp .go{margin-top:10px;padding:11px}}

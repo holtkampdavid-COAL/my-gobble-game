@@ -11,12 +11,12 @@
 <script>
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=7;
+window.APP_V=8;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=7">
+<link rel="stylesheet" href="./game.css?v=8">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -88,7 +88,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   <div class="card">
     <div class="big">Play with friends</div>
     <div id="mpHome">
-      <p class="sub">Up to 4 phones on the same Wi-Fi. One phone hosts, the others join with its code.</p>
+      <p class="sub">Up to 4 phones, on any Wi-Fi or cell network. One phone hosts, the others join with its code.</p>
       <button class="go" id="mpHost">HOST A GAME</button>
       <div class="mpor">or join a friend's game</div>
       <div class="mpjoin"><input type="text" id="mpCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Game code"><button class="go" id="mpJoin">JOIN</button></div>
@@ -96,6 +96,8 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <div id="mpRoom" class="hidden">
       <div class="sub" style="margin-bottom:0">Game code</div>
       <div class="mpcode" id="mpCodeV">----</div>
+      <div class="mpqr" id="mpQr" aria-label="QR code to join"></div>
+      <button class="opt mpshare" id="mpShare">Send invite link</button>
       <p class="sub" id="mpHint"></p>
       <div class="mplist" id="mpList"></div>
       <label class="mpbots" id="mpBotsL"><input type="checkbox" id="mpBots" checked> Fill open spots with computer players</label>
@@ -117,7 +119,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=7"></script>
-<script type="module" src="./game.js?v=7"></script>
+<script src="./vendor/peerjs.min.js?v=8"></script>
+<script type="module" src="./game.js?v=8"></script>
 </body>
 </html>

@@ -15,12 +15,12 @@
 <script>
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=18;
+window.APP_V=19;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=18">
+<link rel="stylesheet" href="./game.css?v=19">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -44,6 +44,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <div class="hero">
       <div class="mascot" aria-hidden="true"><img id="mimg" src="img/mascot0.webp" alt="" draggable="false"></div>
       <h1 class="logo" aria-label="Gobble Town">
+        <span class="logo-signature hidden" id="champ" aria-hidden="true"></span>
         <img src="img/logo.webp" alt="" draggable="false">
       </h1>
       <div class="tag">Swallow the city. Get huge. Be the biggest hole!</div>
@@ -149,7 +150,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=18"></script>
-<script type="module" src="./game.js?v=18"></script>
+<script src="./vendor/peerjs.min.js?v=19"></script>
+<script type="module" src="./game.js?v=19"></script>
 </body>
 </html>

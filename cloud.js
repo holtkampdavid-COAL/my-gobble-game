@@ -39,6 +39,7 @@ export const Cloud = {
   },
   async score(s) { if (this.on && token) try { await call('POST', 'score', s); } catch (e) {} },
   async top() { return call('GET', 'top'); },
+  async leaders() { return call('GET', 'leaders'); },
   async refresh(profile) { const p = await call('POST', 'hello', { profile }); this.player = p; return p; },
   async claim(name, pin) { const p = await call('POST', 'claim', { name, pin }); this.player = Object.assign(this.player || {}, p); return p; },
   async restore(name, pin, profile) { const p = await call('POST', 'restore', { name, pin, profile }); keep(p.token); this.player = p; return p.profile; },

@@ -47,6 +47,10 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 document.getElementById('games').innerHTML = GAMES.map(g =>
   `<a class="game" href="${url(g)}"><img src="${g.img}" alt=""><div><b>${esc(g.name)}</b><small>${esc(g.about)}</small></div></a>`).join('') +
   '<div class="soon">More games coming soon!</div>';
+// Gobble Town is named after whoever is #1 on its Gobble Score board
+GAMES.forEach((g, i) => fetch(url(g) + 'api/leaders').then(r => r.json()).then(L => {
+  if (!L.champion) return; const b = document.querySelectorAll('.game b')[i]; if (b) b.textContent = L.champion.name + '\u2019s ' + g.name;
+}).catch(() => {}));
 </script>
 </body>
 </html>

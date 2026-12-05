@@ -50,6 +50,9 @@ CREATE INDEX IF NOT EXISTS scores_player ON scores(player_id);
 CREATE TABLE IF NOT EXISTS devices(token_hash TEXT PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id), at INTEGER NOT NULL);
 `);
 
+// rounds remember how long they lasted (added later, so older databases get the column here)
+if (!db.prepare("SELECT 1 FROM pragma_table_info('scores') WHERE name='secs'").get()) db.exec('ALTER TABLE scores ADD COLUMN secs INTEGER DEFAULT 0');
+
 const CITIES = ['town', 'chicago', 'newyork', 'dc', 'london', 'tokyo'];
 const now = () => Date.now();
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -108,15 +111,39 @@ const q = {
   saveProfile: db.prepare('UPDATE players SET profile=?, name=COALESCE(?,name), seen_at=? WHERE id=?'),
   claim: db.prepare('UPDATE players SET claim_name=?, pin_hash=?, name=? WHERE id=?'),
   setToken: db.prepare('UPDATE players SET token_hash=? WHERE id=?'),
-  addScore: db.prepare('INSERT INTO scores(player_id,name,city,score,place,players,mode,boost,friends,at) VALUES(?,?,?,?,?,?,?,?,?,?)'),
+  addScore: db.prepare('INSERT INTO scores(player_id,name,city,score,place,players,mode,boost,friends,at,secs) VALUES(?,?,?,?,?,?,?,?,?,?,?)'),
   top: db.prepare(`SELECT name, MAX(score) AS score, player_id FROM scores WHERE city=? AND boost=1 GROUP BY player_id ORDER BY score DESC LIMIT 10`),
   myBest: db.prepare('SELECT city, MAX(score) AS score FROM scores WHERE player_id=? AND boost=1 GROUP BY city'),
-  stats: db.prepare('SELECT COUNT(*) AS games, SUM(place=1) AS wins FROM scores WHERE player_id=?'),
+  stats: db.prepare('SELECT COUNT(*) AS games, SUM(place=1) AS wins, SUM(secs) AS secs FROM scores WHERE player_id=?'),
+  named: db.prepare('SELECT * FROM players WHERE claim_name IS NOT NULL'),
 };
 const byToken = tok => (tok.length >= 20 && tok.length <= 64 ? q.byOwnToken.get(sha(tok)) || q.byDevice.get(sha(tok)) : null);
+/* ---------------- Gobble Score: one total for everything a player has done ----------------
+   The #1 player on this list gives the game its name ("Zed's Gobble Town"). Only players who saved a
+   name with a PIN are on the list, so nobody can show up under someone else's name. */
+const POINTS = { city: 1000, star: 250, sticker: 100, win: 100, game: 10, minute: 5, item: 50, streak: 25 };
+function gobbleScore(p, st) {
+  const prof = JSON.parse(p.profile || '{}'), sv = prof.save || {};
+  const stars = Object.values(sv.stars || {}).reduce((a, b) => a + Math.min(3, +b || 0), 0);
+  const items = (sv.owned || []).filter(x => x !== 'classic').length + (sv.trails || []).filter(x => x !== 'none').length;
+  const parts = {
+    city: (prof.beat || []).length, star: stars, sticker: (sv.stickers || []).length, win: st.wins || 0,
+    game: st.games || 0, minute: Math.floor((st.secs || 0) / 60), item: items, streak: Math.min(+sv.streak || 0, 365),
+  };
+  let total = 0; for (const k in POINTS) total += parts[k] * POINTS[k];
+  return { total, parts };
+}
+let leadersCache = null, leadersAt = 0;
+function leaders() {
+  if (leadersCache && now() - leadersAt < 15000) return leadersCache;
+  const list = q.named.all().map(p => ({ id: p.id, name: p.claim_name, total: gobbleScore(p, q.stats.get(p.id)).total }))
+    .filter(r => r.total > 0 && !badName(r.name)).sort((a, b) => b.total - a.total || a.id - b.id);
+  leadersCache = list; leadersAt = now(); return list;
+}
 function publicPlayer(p) {
-  const st = q.stats.get(p.id);
+  const st = q.stats.get(p.id), gs = gobbleScore(p, st), L = leaders(), i = L.findIndex(r => r.id === p.id);
   return { name: p.name || '', claimed: p.claim_name || null, games: st.games || 0, wins: st.wins || 0,
+    total: gs.total, parts: gs.parts, rank: i >= 0 ? i + 1 : null, minutes: Math.floor((st.secs || 0) / 60),
     profile: JSON.parse(p.profile || '{}'), best: Object.fromEntries(q.myBest.all(p.id).map(r => [r.city, r.score])) };
 }
 function auth(req, res) {
@@ -155,7 +182,7 @@ app.post('/api/hello', (req, res) => {
 app.put('/api/profile', (req, res) => {
   const p = auth(req, res); if (!p) return;
   const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
-  q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);
+  q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id); leadersCache = null;
   res.json({ profile: prof });
 });
 
@@ -165,9 +192,18 @@ app.post('/api/score', (req, res) => {
   const score = Math.round(+b.score || 0), boost = +b.boost || 1;
   if (!CITIES.includes(city) || !(score >= 0) || score > 5e6) return res.status(400).json({ error: 'bad score' });
   const name = cleanName(b.name) || p.name || 'Player';
+  const secs = Math.max(0, Math.min(1800, Math.round(+b.secs || 0)));
   q.addScore.run(p.id, badName(name) ? 'Player' : name, city, score, Math.max(1, Math.min(8, +b.place || 1)),
-    Math.max(1, Math.min(8, +b.players || 1)), b.mode === 'normal' ? 'normal' : 'easy', boost, b.friends ? 1 : 0, now());
+    Math.max(1, Math.min(8, +b.players || 1)), b.mode === 'normal' ? 'normal' : 'easy', boost, b.friends ? 1 : 0, now(), secs);
+  leadersCache = null;
   res.json({ ok: true });
+});
+
+// The Gobble Score leaderboard. Also read by the games home page (another address), so any site may read it.
+app.get('/api/leaders', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const L = leaders();
+  res.json({ champion: L[0] ? { name: L[0].name, total: L[0].total } : null, list: L.slice(0, 20).map(r => ({ name: r.name, total: r.total })), points: POINTS });
 });
 
 app.get('/api/top', (req, res) => {
@@ -185,7 +221,7 @@ app.post('/api/claim', (req, res) => {
   if (!/^\d{4}$/.test(pin)) return res.status(400).json({ error: 'The PIN must be 4 numbers.' });
   const other = q.byClaim.get(name);
   if (other && other.id !== p.id) return res.status(409).json({ error: 'Someone already saved that name. Try another one.' });
-  q.claim.run(name, hashPin(pin), name, p.id);
+  q.claim.run(name, hashPin(pin), name, p.id); leadersCache = null;
   res.json(publicPlayer(q.byId.get(p.id)));
 });
 

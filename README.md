@@ -1,4 +1,4 @@
-# David's Gobble Town
+# Gobble Town
 
 Steer a hungry hole through six cities, swallow everything, and grow.
 

@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=17';
+import { CanvasView, paintRoads } from './canvas-view.js?v=18';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=17';
-import { Cloud } from './cloud.js?v=17';
-import qrcode from './vendor/qrcode.mjs?v=17';
-import { GEO } from './city-geo.js?v=17';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=18';
+import { Cloud } from './cloud.js?v=18';
+import qrcode from './vendor/qrcode.mjs?v=18';
+import { GEO } from './city-geo.js?v=18';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4466,7 +4466,7 @@ function mpView(v){$('mpHome').classList.toggle('hidden',v!=='home');$('mpRoom')
 // the game's address with the room code on the end: opening it fills the code in on the Play with friends screen
 function mpInviteUrl(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('join',MP.net.code);return u.toString();}
 async function mpShareInvite(){const url=mpInviteUrl(),b=$('mpShare');
-  try{if(navigator.share){await navigator.share({title:"David's Gobble Town",text:'Join my Gobble Town game! Code '+MP.net.code,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{if(navigator.share){await navigator.share({title:'Gobble Town',text:'Join my Gobble Town game! Code '+MP.net.code,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   try{await navigator.clipboard.writeText(url);b.textContent='Link copied!';setTimeout(()=>b.textContent='Send invite link',1800);}catch(e){mpErr(url);}}
 function mpOpen(code){mpErr('');mpView(MP.on?'room':'home');if(code)$('mpCode').value=cleanCode(code);$('mp').classList.remove('hidden');}
 function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';

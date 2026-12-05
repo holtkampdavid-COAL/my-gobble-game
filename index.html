@@ -11,16 +11,16 @@
 <link rel="apple-touch-icon" href="./img/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
-<title>David's Gobble Town</title>
+<title>Gobble Town</title>
 <script>
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=17;
+window.APP_V=18;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=17">
+<link rel="stylesheet" href="./game.css?v=18">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -43,8 +43,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   <div class="mwrap">
     <div class="hero">
       <div class="mascot" aria-hidden="true"><img id="mimg" src="img/mascot0.webp" alt="" draggable="false"></div>
-      <h1 class="logo" aria-label="David's Gobble Town">
-        <span class="logo-signature" aria-hidden="true">David’s</span>
+      <h1 class="logo" aria-label="Gobble Town">
         <img src="img/logo.webp" alt="" draggable="false">
       </h1>
       <div class="tag">Swallow the city. Get huge. Be the biggest hole!</div>
@@ -150,7 +149,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=17"></script>
-<script type="module" src="./game.js?v=17"></script>
+<script src="./vendor/peerjs.min.js?v=18"></script>
+<script type="module" src="./game.js?v=18"></script>
 </body>
 </html>

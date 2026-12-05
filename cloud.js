@@ -38,8 +38,10 @@ export const Cloud = {
     try { const j = await call('PUT', 'profile', { profile }); if (this.player) this.player.profile = j.profile; return j.profile; } catch (e) { return null; }
   },
   async score(s) { if (this.on && token) try { await call('POST', 'score', s); } catch (e) {} },
-  async top() { return call('GET', 'top'); },
-  async leaders() { return call('GET', 'leaders'); },
+  // The last answers are kept so the boards can show at once while a fresh copy loads.
+  lastTop: null, lastLeaders: null,
+  async top() { return this.lastTop = await call('GET', 'top'); },
+  async leaders() { return this.lastLeaders = await call('GET', 'leaders'); },
   async refresh(profile) { const p = await call('POST', 'hello', { profile }); this.player = p; return p; },
   async setName(name, pin, check) { const p = await call('POST', 'name', { name, pin, check: !!check }); this.player = Object.assign(this.player || {}, p); return p; },
   // multiplayer lobby

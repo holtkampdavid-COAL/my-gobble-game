@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=24';
+import { CanvasView, paintRoads } from './canvas-view.js?v=25';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=24';
-import { Cloud } from './cloud.js?v=24';
-import qrcode from './vendor/qrcode.mjs?v=24';
-import { GEO } from './city-geo.js?v=24';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=25';
+import { Cloud } from './cloud.js?v=25';
+import qrcode from './vendor/qrcode.mjs?v=25';
+import { GEO } from './city-geo.js?v=25';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4209,7 +4209,7 @@ function cloudApply(p){if(!p||!p.save)return;
 // redraw the open Skins/Me screen after a sync, but never while someone is typing a name or PIN there
 function softRender(){if($('extras').classList.contains('hidden'))return;if([...$('xBody').querySelectorAll('input')].some(i=>i.value&&i.id!=='meName'))return;renderExtras();}
 // The player at the top of the Gobble Score board gives the game its name: "Zed's Gobble Town".
-function showChamp(){if(!Cloud.on)return;Cloud.leaders().then(L=>{const c=L.champion,el=$('champ');
+function showChamp(){if(!Cloud.on)return;Cloud.top().catch(()=>{});Cloud.leaders().then(L=>{const c=L.champion,el=$('champ');
   if(!c){el.classList.add('hidden');document.title='Gobble Town';return;}
   const t=c.name+'\u2019s';el.textContent=t;el.classList.toggle('long',t.length>8);el.classList.remove('hidden');
   document.title=c.name+'\u2019s Gobble Town';$('menu').querySelector('.logo').setAttribute('aria-label',document.title);}).catch(()=>{});}
@@ -4336,12 +4336,14 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       return `<div class="xitem ${on?'on':''}"><div class="tv">${(k.cols||[]).map(c=>`<i style="background:${c}"></i>`).join('')}</div>${esc(k.name)}${btn}</div>`;}).join('')+'</div>';}
   if(xTab==='daily'){const L=dailyList(),n=new Date(),mid=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),hrs=Math.ceil((mid-n)/36e5);
     h=`<p class="xnote">New challenges in ${hrs} h. Finish all 3 every day to grow your streak${SAVE.streak?' (now '+SAVE.streak+')':''}.</p>`+L.map(c=>`<div class="dch ${c.done?'done':''}">${esc(dailyText(c))}<small><span class="coin"></span>${c.coins}</small><div class="bar"><i style="width:${Math.round(c.prog/c.n*100)}%"></i></div></div>`).join('');}
-  if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best round in each city (without a points boost).</p><div id="xTop">Loading…</div>';
-    Cloud.leaders().then(L=>{const el=$('xChamps');if(!el)return;const P=L.points;
+  if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best round in each city (without a points boost).</p><div id="xCities">Loading…</div>';
+    const champs=L=>{const el=$('xChamps');if(!el)return;const P=L.points;
       el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
-        <div class="how2">#1 gets the game named after them (once they pass 500 points). Points: city won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;}).catch(()=>{});
-    Cloud.top().then(t=>{const el=$('xTop');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');})
-      .catch(e=>{const el=$('xTop');if(el)el.textContent='Could not load scores right now.';});}
+        <div class="how2">#1 gets the game named after them (once they pass 500 points). Points: city won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;};
+    const cities=t=>{const el=$('xCities');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');};
+    setTimeout(()=>{if(Cloud.lastLeaders)champs(Cloud.lastLeaders);if(Cloud.lastTop)cities(Cloud.lastTop);},0);   // show the last copy at once
+    Cloud.leaders().then(champs).catch(()=>{});
+    Cloud.top().then(cities).catch(()=>{const el=$('xCities');if(el&&!Cloud.lastTop)el.textContent='Could not load scores right now.';});}
   if(xTab==='me'){const P=Cloud.player||{},nm=esc(($('name').value||'').trim().slice(0,12));
     h=`<div class="xme"><b>Your Gobble Score</b><span class="total">${(P.total||0).toLocaleString()}</span><small>${P.rank?(P.rank===1?(P.total>500?'You are #1! The game is named after you.':'You are #1! Get past 500 points and the game is named after you.'):'You are #'+P.rank+' on the champions board.'):'Play a round to get on the champions board. #1 gets the game named after them!'}</small></div>`+
       `<p class="xnote">${P.games?'You have played '+P.games+' round'+(P.games===1?'':'s')+(P.minutes?' ('+P.minutes+' min)':'')+' and won '+(P.wins||0)+'. ':''}This phone saves your coins, cities and stickers on the Gobble Town server automatically.</p>`+

@@ -4262,6 +4262,7 @@ function skinPopNext(){const id=skinQ.shift(),w=$('skinPop');if(!id){w.classList
   w.dataset.skin=id;w.classList.remove('hidden');chime();}
 $('skinEquip').onclick=()=>{const id=$('skinPop').dataset.skin;SAVE.skin=id;saveGame();toast(SKINS[id].name+' is on! You\u2019ll have it next round.');skinPopNext();};
 $('skinLater').onclick=()=>skinPopNext();
+$('skinInv').onclick=()=>{skinQ=[];$('skinPop').classList.add('hidden');openExtras('skins');};
 // three challenges a day, the same for everyone on that date
 function dailyList(){const d=today();if(SAVE.daily&&SAVE.daily.date===d)return SAVE.daily.list;
   let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;const r=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296;};
@@ -4323,7 +4324,7 @@ function trailEmit(h,dt){const tr=TRAILS[h.trail];if(!tr||!tr.cols||!h.alive||!d
 /* ================= menu wiring ================= */
 // ---------- the Skins / Trails / Daily / Stickers screen ----------
 let xTab='skins';
-function updCoins(){$('coinN').textContent=SAVE.coins;$('coinN2').textContent=SAVE.coins;$('xDailyDot').classList.toggle('hidden',dailyList().every(c=>c.done));}
+function updCoins(){$('coinN').textContent=SAVE.coins;$('coinN2').textContent=SAVE.coins;const dd=dailyList().every(c=>c.done);$('xDailyDot').classList.toggle('hidden',dd);$('chalDot').classList.toggle('hidden',dd);}
 function openExtras(t){cityUnlockedSkins();xTab=t||xTab;$('extras').classList.remove('hidden');renderExtras();}
 function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===xTab));let h='';
   if(xTab==='skins'){h='<p class="xnote">Win a city to get its skin for free. Others cost coins.</p><div class="xgrid">'+Object.entries(SKINS).map(([id,k])=>{const own=SAVE.owned.includes(id),on=SAVE.skin===id;
@@ -4364,7 +4365,7 @@ $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)retu
   else if(d.buyt){const k=TRAILS[d.buyt];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.trails.push(d.buyt);SAVE.trail=d.buyt;chime();}
   saveGame();renderExtras();};
 $('xClose').onclick=()=>{$('extras').classList.add('hidden');updCoins();};
-$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xTop').onclick=()=>{initAudio();openExtras('top');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
+$('xSkins').onclick=()=>{initAudio();openExtras('skins');};$('xTop').onclick=()=>{initAudio();openExtras('top');};$('xMe').onclick=()=>{initAudio();if(Cloud.on)Cloud.refresh(cloudProfile()).then(()=>{if(xTab==='me')softRender();}).catch(()=>{});openExtras('me');};$('xDaily').onclick=()=>{initAudio();openExtras('daily');};$('chalBtn').onclick=()=>{initAudio();openExtras('daily');};$('xStick').onclick=()=>{initAudio();openExtras('stickers');};
 updCoins();
 
 const sw=$('swatches');

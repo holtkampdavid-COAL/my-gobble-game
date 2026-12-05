@@ -366,3 +366,5 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 .skinpop .spv:after{content:'';position:absolute;inset:24px;border-radius:50%;background:radial-gradient(circle,#2a0710 55%,#5a0a22)}
 .skinpop .sub{font-size:22px;font-weight:900}
 @keyframes skinpop{from{transform:scale(.2) rotate(-90deg)}to{transform:none}}
+#menu .friends.chal{margin-top:12px;min-height:50px;font-size:19px;background:linear-gradient(180deg,#fff6c9 0%,#ffe27a 100%)}
+#extras{z-index:50}

@@ -53,6 +53,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <button class="qmbanner hidden" id="qmBanner"><i class="live"></i><span id="qmBannerT">Players want to play!</span><b>JOIN</b></button>
       <button class="go" id="play" disabled>Loading…</button>
       <button class="friends" id="mpBtn">Play with friends</button>
+      <button class="friends chal" id="chalBtn">⭐ Daily challenges <i class="xdot hidden" id="chalDot"></i></button>
       <div class="xrow">
         <div class="coins" id="coinPill" aria-label="Coins"><span class="coin"></span><b id="coinN">0</b></div>
         <button class="xbtn" id="xSkins">Skins</button>
@@ -176,6 +177,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <div class="spv" id="skinPv"></div>
     <p class="sub" id="skinName"></p>
     <button class="go" id="skinEquip">EQUIP IT</button>
+    <button class="opt" id="skinInv" style="margin-top:10px;width:100%">See my skins</button>
     <button class="opt" id="skinLater" style="margin-top:10px;width:100%">Not now</button>
     <p class="xnote">Change your skin any time under Skins.</p>
   </div>

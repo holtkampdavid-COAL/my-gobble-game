@@ -249,3 +249,16 @@
 #menu .maps .mapc span{font-size:16px}
 @media (min-width:860px){#menu .mwrap{justify-content:center}#menu .step{flex:0 1 520px;margin:auto}#menu #step3{flex-basis:640px}#menu .maps{grid-template-columns:repeat(3,1fr)}#menu .maps .mapc img{aspect-ratio:1/.8}}
 #menu #next2{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));z-index:3}
+
+/* ---------- city unlocks: locked cities are greyed with a lock, won cities get a star ---------- */
+#menu .unl{margin:4px 2px 0;font-weight:800;font-size:14px;color:#4a5170;min-height:1.2em}
+#menu .mapc.locked{cursor:not-allowed}
+#menu .mapc.locked img{filter:grayscale(1) brightness(.75);opacity:.75}
+#menu .mapc.locked span{color:#8a8fa3}
+#menu .mapc .lk{position:absolute;left:0;right:0;top:0;bottom:31px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-style:normal;pointer-events:none}
+#menu .mapc .lk svg{width:38px;height:38px;filter:drop-shadow(0 2px 0 rgba(29,36,80,.6))}
+#menu .mapc .lk em{font-style:normal;font-weight:900;font-size:12px;line-height:1.15;color:#fff;background:rgba(29,36,80,.82);border-radius:9px;padding:2px 7px;text-align:center;max-width:92%}
+#menu .mapc.won:not(.on):after{content:'\2605';position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;background:#ffd23f;color:#1d2450;border:3px solid #1d2450;font-size:14px;line-height:18px;text-align:center}
+#menu .mapc.shake{animation:lockshake .35s}
+@keyframes lockshake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+#nextCity{margin-bottom:10px}

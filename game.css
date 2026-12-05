@@ -360,3 +360,9 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu .namepin button{flex:1;border:3px solid #1d2450;border-radius:12px;background:#ffd23f;color:#1d2450;font:inherit;font-weight:900;font-size:16px;box-shadow:0 3px 0 #1d2450;cursor:pointer}
 #menu .namepin button:disabled{opacity:.6}
 #menu .namepin input::placeholder{letter-spacing:0;font-weight:700}
+#skinPop{z-index:60}
+.skinpop{text-align:center}
+.skinpop .spv{width:140px;height:140px;margin:14px auto 6px;border-radius:50%;background-size:auto 100%;background-repeat:repeat-x;position:relative;box-shadow:0 4px 0 #1d2450;animation:skinpop .5s cubic-bezier(.3,1.6,.5,1)}
+.skinpop .spv:after{content:'';position:absolute;inset:24px;border-radius:50%;background:radial-gradient(circle,#2a0710 55%,#5a0a22)}
+.skinpop .sub{font-size:22px;font-weight:900}
+@keyframes skinpop{from{transform:scale(.2) rotate(-90deg)}to{transform:none}}

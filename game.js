@@ -3665,6 +3665,7 @@ function endGame(){
   mpOverButtons();$('over').classList.remove('hidden');['topl','timer','board','pause'].forEach(i=>$(i).classList.add('hidden'));
   for(const h of holes)if(h.m)h.m.el.style.display='none';
   chime();
+  if(skinQ.length)setTimeout(skinPopNext,1200);
 }
 function updateHud(){
   const m=Math.max(0,Math.ceil(timeLeft)),t=$('timer');if(winBy==='score'){const lead=Math.max(...holes.map(h=>h.score));t.textContent=Math.min(player.score,goal)+' / '+goal;t.classList.toggle('low',lead>=goal*.85&&rank()[0]!==player);}
@@ -4252,7 +4253,15 @@ $('dice').addEventListener('click',()=>boardName(true));
 if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();boardName(true);$('mpBtn').textContent='Multiplayer';qmBanner();
   document.body.classList.add('cloud');cloudApply(p);});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
-function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(s.name);}return got;}
+function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(id);}return got;}
+// After a win that gives a new skin: a popup shows it and asks to equip it (it is used from the next round).
+let skinQ=[];
+function skinPopNext(){const id=skinQ.shift(),w=$('skinPop');if(!id){w.classList.add('hidden');return;}const k=SKINS[id];
+  $('skinPv').style.cssText=`background-image:url(${skinTex(id).image.toDataURL()})`;$('skinName').textContent=k.name;
+  const pv=$('skinPv');pv.style.animation='none';void pv.offsetWidth;pv.style.animation='';
+  w.dataset.skin=id;w.classList.remove('hidden');chime();}
+$('skinEquip').onclick=()=>{const id=$('skinPop').dataset.skin;SAVE.skin=id;saveGame();toast(SKINS[id].name+' is on! You\u2019ll have it next round.');skinPopNext();};
+$('skinLater').onclick=()=>skinPopNext();
 // three challenges a day, the same for everyone on that date
 function dailyList(){const d=today();if(SAVE.daily&&SAVE.daily.date===d)return SAVE.daily.list;
   let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;const r=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296;};
@@ -4284,7 +4293,7 @@ function burp(size){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscil
 function rewardsEnd(pos,rk){const base=Math.round(player.score/(40*(PMUL||1))),bonus=[25,12,6,0][pos-1]||0,earn=Math.max(5,Math.min(150,base)+bonus);SAVE.coins+=earn;
   let stars=0;if(!MP.on&&pos===1){const second=rk[1]?Math.max(1,rk[1].score):1,ratio=player.score/second;stars=ratio>=2?3:ratio>=1.5?2:1;
     const was=SAVE.stars[cityId]||0;if(stars>was)SAVE.stars[cityId]=stars;dailyBump('win',cityId);}
-  dailyBump('level',player.lvl);for(const n of cityUnlockedSkins())roundNews.push('New skin unlocked: '+n+'!');saveGame();
+  dailyBump('level',player.lvl);const ns=cityUnlockedSkins();for(const id of ns)roundNews.push('New skin unlocked: '+SKINS[id].name+'!');skinQ.push(...ns);saveGame();
   return{earn,stars};}
 // skin look: a patterned rim drawn on a small canvas
 const SKIN_TEX={};

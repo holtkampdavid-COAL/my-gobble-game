@@ -169,6 +169,18 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
+<div id="skinPop" class="overlay hidden">
+  <div class="card skinpop">
+    <div class="big">Congratulations!</div>
+    <p class="xnote">You won a new skin!</p>
+    <div class="spv" id="skinPv"></div>
+    <p class="sub" id="skinName"></p>
+    <button class="go" id="skinEquip">EQUIP IT</button>
+    <button class="opt" id="skinLater" style="margin-top:10px;width:100%">Not now</button>
+    <p class="xnote">Change your skin any time under Skins.</p>
+  </div>
+</div>
+
 <script src="./vendor/peerjs.min.js?v=24"></script>
 <script type="module" src="./game.js?v=24"></script>
 </body>

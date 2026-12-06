@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=27';
+import { CanvasView, paintRoads } from './canvas-view.js?v=28';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=27';
-import { Cloud } from './cloud.js?v=27';
-import qrcode from './vendor/qrcode.mjs?v=27';
-import { GEO } from './city-geo.js?v=27';
-import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=27';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=28';
+import { Cloud } from './cloud.js?v=28';
+import qrcode from './vendor/qrcode.mjs?v=28';
+import { GEO } from './city-geo.js?v=28';
+import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=28';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -103,6 +103,7 @@ const CITIES={
 for(const id of WARD_ORDER){const w=WARDS[id];CITIES[id]={name:ordinal(w.n)+' Ward',ward:w,plan:()=>PLANS.ward(id),cars:['car','car','car','car','taxi','icecream','garbage','fire'],bus:'bus',
   extra:w.n===25?['mural','cart']:null};}
 let cityId='town';try{cityId=localStorage.getItem('gobbleMap')||'town';}catch(e){}if(!CITIES[cityId])cityId='town';
+const savedWard=CITIES[cityId].ward?cityId:null;if(savedWard)cityId='town';   // a ward comes back once the home server says it's David
 // City progress: single player starts in Gobble Town and finishing 1st in a city unlocks the next one.
 // Beaten cities are saved on this phone. Single player can pick any beaten city plus the next one to win;
 // Play with friends can pick Gobble Town and any beaten city.
@@ -110,7 +111,10 @@ const CITY_ORDER=['town','chicago','newyork','dc','london','tokyo'];
 let beaten=new Set();try{beaten=new Set(JSON.parse(localStorage.getItem('gobbleBeat')||'[]').filter(c=>CITIES[c]));}catch(e){}
 // the cities and the wards are two separate ladders: win one to open the next one on the same ladder
 const ORD=id=>CITIES[id]&&CITIES[id].ward?WARD_ORDER:CITY_ORDER;
-function cityOpen(id,friends){const O=ORD(id),i=O.indexOf(id);if(i<=0||beaten.has(id))return true;return !friends&&beaten.has(O[i-1]);}
+// The ward levels are still being built: only David, signed in on the home server, sees and plays them.
+const WARD_TESTERS=['david'];
+const wardsOk=()=>!!(Cloud.on&&Cloud.player&&WARD_TESTERS.includes(String(Cloud.player.claimed||'').trim().toLowerCase()));
+function cityOpen(id,friends){if(CITIES[id]&&CITIES[id].ward&&!wardsOk())return false;const O=ORD(id),i=O.indexOf(id);if(i<=0||beaten.has(id))return true;return !friends&&beaten.has(O[i-1]);}
 function beatCity(id){if(beaten.has(id))return null;beaten.add(id);try{localStorage.setItem('gobbleBeat',JSON.stringify([...beaten]));}catch(e){}cloudDirty();
   const O=ORD(id),nx=O[O.indexOf(id)+1];return nx&&!beaten.has(nx)?nx:null;}
 let city=CITIES[cityId];
@@ -3375,7 +3379,7 @@ function holeMeshes(h){sharedMouthMats();
   const lipMat=lk?glossy(lipCol,.34,.35):skinLipMat(h.skin,h.color),lipInMat=glossy(shade(lk?lipCol:h.color,-.45),.5,.2);
   const lips=new THREE.Mesh(lipsGeo,lipMat);lips.castShadow=true;
   const lipIn=new THREE.Mesh(lipInGeo,lipInMat);
-  const teeth=new THREE.Mesh(teethGeo,TEETH_MAT);
+  const teeth=lk?new THREE.Mesh(ALD_TEETH,glossy('#fbfaf2',.25,.5)):new THREE.Mesh(teethGeo,TEETH_MAT);
   const glow=new THREE.Mesh(glowGeo,glowMatFor((SKINS[h.skin]&&SKINS[h.skin].glow)||h.color));glow.renderOrder=1;
   const eyes=new THREE.Group(),lidMat=glossy(lk?lk.skin:shade(h.color,-.08),.35,.35),browMat=glossy(lk?(lk.hair||lk.beard||shade(lk.skin,-.5)):shade(h.color,-.55),.45,.2),irisMat=glossy(lk?'#3a2a1e':'#2a2238',.2,.6),E=[];
   for(const side of[-1,1]){const e={side,w:new THREE.Mesh(eyeGeo,EYE_MAT),i:new THREE.Mesh(irisGeo,irisMat),p:new THREE.Mesh(pupilGeo,PUPIL_MAT),g:new THREE.Mesh(pupilGeo,GLINT_MAT),
@@ -3392,26 +3396,40 @@ function holeMeshes(h){sharedMouthMats();
   h.m={mask,well,floor,tongue,lips,lipIn,teeth,glow,eyes,E,halo,parts,el,lv:el.querySelector('.lv'),nm:el.querySelector('.nm'),fill:el.querySelector('.bar i'),nx:el.querySelector('.nx'),
     own:[wellMat,lipMat,lipInMat,glow.material,lidMat,browMat,irisMat,halo&&halo.material].concat(face?face.mats:[])};
 }
-// Ward levels: the player's mouth becomes a cartoon of that ward's alder. Everything is in units of the hole's radius,
-// in the eyes group (eyes sit on the north rim). A head sits behind the eyes; hair, ears, glasses and beard by the alder's look.
-function aldermanFace(lk){const g=new THREE.Group(),mats=[],M=(c,r=.42,e=.3)=>{const m=glossy(c,r,e);mats.push(m);return m;},
-    add=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;g.add(o);return o;};
-  const skin=M(lk.skin,lk.style==='bald'?.22:.45,lk.style==='bald'?.55:.3),sph=new THREE.SphereGeometry(1,28,16);
-  add(sph,skin,0,.02,-1.26,1.06,.58,.56);                                       // head behind the eyes
-  for(const sd of[-1,1])add(sph,skin,sd*1.06,.2,-1.02,.11,.2,.17);              // ears
-  if(lk.hair){const hm=M(lk.hair,.6,.15);
-    if(lk.style==='short'||lk.style==='messy'){add(sph,hm,0,.22,-1.42,1.1,.5,.48);
-      if(lk.style==='messy')for(let i=0;i<9;i++){const a=(i/8-.5)*2.4;add(sph,hm,Math.sin(a)*.78,.5+.08*Math.cos(i*2.1),-1.16-Math.cos(a)*.26,.24,.2,.24);}}
-    if(lk.style==='balding'){for(const sd of[-1,1])add(sph,hm,sd*.9,.18,-1.3,.26,.26,.42);add(sph,hm,0,.12,-1.68,.8,.24,.2);}}
-  if(lk.glasses){const gm=M(lk.glasses,.3,.5),ring=new THREE.TorusGeometry(.27,.035,8,28);
-    for(const sd of[-1,1]){const o=add(ring,gm,sd*.33,.48,-.78);o.rotation.x=-.75;}
-    add(new THREE.BoxGeometry(.2,.04,.04),gm,0,.5,-.77);for(const sd of[-1,1])add(new THREE.BoxGeometry(.04,.04,.5),gm,sd*.6,.46,-1.0);}
-  // beard: fuzzy clumps round the jaw (the south side of the mouth), fullest at the chin, thin up by the ears
-  if(lk.beard){const bm=M(lk.beard,.85,.05),cl=new THREE.IcosahedronGeometry(1,1),n=lk.stubble?40:26;
-    for(let i=0;i<n;i++){const a=-Math.PI*.14+i/(n-1)*Math.PI*1.28,ch=Math.max(0,Math.sin(a)),r=(lk.stubble?.06:.13)*(1+ch*(lk.stubble?.5:.9));
-      add(cl,bm,Math.cos(a)*(1.1+ch*.12),.03+r*.4,Math.sin(a)*(1.1+ch*.12),r,r*.8,r);}}
-  if(lk.stache){const sm=M(lk.stache,.7,.1),st=new THREE.TorusGeometry(.98,.11,8,16,Math.PI*.32);st.rotateZ(Math.PI*1.34);st.rotateX(Math.PI/2);add(st,sm,0,.1,0);}
+// Ward levels: the player's mouth becomes a cartoon of that ward's alder, seen from straight above: a flat face lying on the
+// ground with the hole as its open mouth. Everything is in units of the hole's radius, in the eyes group; north (-z) is the top of the head.
+// Normal teeth: a row on top and a row on the bottom.
+const ALD_TEETH=(()=>{const parts=[];for(const top of[1,-1])for(let i=-4;i<=4;i++){const a=(top>0?-HP:HP)+i*.15,g=new THREE.BoxGeometry(.15,.16,.13);
+    g.translate(0,-.04,0);g.rotateY(-a+HP);g.translate(Math.cos(a)*.86,0,Math.sin(a)*.86);parts.push(g.toNonIndexed());}
+  let n=0;for(const g of parts)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;
+  for(const g of parts){const gg=g.toNonIndexed();pos.set(gg.attributes.position.array,o*3);nor.set(gg.attributes.normal.array,o*3);o+=gg.attributes.position.count;}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));return G;})();
+function aldermanFace(lk){const g=new THREE.Group(),mats=[],M=(c,r=.5,e=.25,x)=>{const m=glossy(c,r,e);if(x)Object.assign(m,x);mats.push(m);return m;},
+    flat=(shape,m,y)=>{const geo=new THREE.ShapeGeometry(shape,40);geo.rotateX(Math.PI/2);m.side=THREE.DoubleSide;const o=new THREE.Mesh(geo,m);o.position.y=y;o.receiveShadow=true;g.add(o);return o;},
+    ell=(x,z,rx,rz)=>{const sh=new THREE.Shape();sh.absellipse(x,z,rx,rz,0,TAU,false,0);return sh;},
+    blob=(m,x,y,z,sx,sz,sy=.05)=>{const o=new THREE.Mesh(BLOB,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);g.add(o);return o;};
+  const skin=M(lk.skin,.55,.2),pf={polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2};
+  // the face: a big flat oval round the mouth, its top half above (north of) the mouth, with the mouth cut out
+  const face=ell(0,-.42,1.62,1.92);const hole=new THREE.Path();hole.absarc(0,0,1.02,0,TAU,true);face.holes.push(hole);
+  flat(face,M(lk.skin,.55,.2,pf),.012);
+  for(const sd of[-1,1])flat(ell(sd*1.62,-.62,.2,.32),M(shade(lk.skin,-.08),.55,.2,pf),.01);   // ears
+  if(lk.style==='bald'){const sh=flat(ell(-.45,-1.95,.42,.16),M('#ffffff',.3,0,{transparent:true,opacity:.35,depthWrite:false,...pf}),.03);}
+  if(lk.hair){const hm=M(lk.hair,.7,.1,pf);
+    if(lk.style==='short'||lk.style==='messy'){const sh=new THREE.Shape();sh.absellipse(0,-.42,1.66,1.96,Math.PI*1.06,Math.PI*1.94,false,0);
+      sh.quadraticCurveTo(0,-3.2,-1.66*Math.cos(Math.PI*.06),-.42-1.96*Math.sin(Math.PI*.06));flat(sh,hm,.026);
+      if(lk.style==='messy')for(let i=0;i<11;i++){const a=Math.PI*(1.08+i/10*.84);blob(hm,Math.cos(a)*1.55,.03,-.42+Math.sin(a)*1.85,.3,.26);}}
+    if(lk.style==='balding')for(const sd of[-1,1]){const sh=new THREE.Shape();sh.absellipse(sd*1.42,-.78,.3,.62,0,TAU,false,0);flat(sh,hm,.026);}}
+  if(lk.glasses){const gm=M(lk.glasses,.3,.5),ring=new THREE.TorusGeometry(.33,.045,8,32);
+    for(const sd of[-1,1]){const o=new THREE.Mesh(ring,gm);o.rotation.x=Math.PI/2;o.position.set(sd*.42,.06,-1.42);g.add(o);}
+    const br=new THREE.Mesh(new THREE.BoxGeometry(.2,.05,.06),gm);br.position.set(0,.06,-1.44);g.add(br);
+    for(const sd of[-1,1]){const t=new THREE.Mesh(new THREE.BoxGeometry(.06,.05,.5),gm);t.position.set(sd*.75,.06,-1.25);t.rotation.y=-sd*.5;g.add(t);}}
+  // beard: fuzzy flat clumps round the jaw, fullest at the chin
+  if(lk.beard){const bm=M(lk.beard,.85,.05),n=lk.stubble?44:30;
+    for(let i=0;i<n;i++){const a=-Math.PI*.16+i/(n-1)*Math.PI*1.32,ch=Math.max(0,Math.sin(a)),r=(lk.stubble?.07:.17)*(1+ch*(lk.stubble?.6:1.1)),rad=1.2+r*.6+ch*.1;
+      blob(bm,Math.cos(a)*rad,.02,Math.sin(a)*rad,r,r,.06);}}
+  if(lk.stache){const sm=M(lk.stache,.7,.1);for(let i=0;i<7;i++){const x=(i-3)*.17;blob(sm,x,.03,-1.12+Math.abs(x)*.25,.16,.1,.05);}}
   return{g,mats};}
+const BLOB=new THREE.SphereGeometry(1,16,10);
 function disposeHole(h){if(!h.m)return;for(const m of h.m.parts)scene.remove(m);for(const mt of h.m.own)if(mt)mt.dispose();h.m.el.remove();h.m=null;}
 function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
   for(const p of m.parts)p.visible=vis;
@@ -3428,7 +3446,11 @@ function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
   m.eyes.position.set(h.x,0,h.y);m.eyes.scale.setScalar(r);
   const blink=h.blink<.13?1:0,lid=-1.2+1.95*Math.max(blink,c*.5);     // eyelids roll down to blink
   _ax.set(h.mvx*.75,Math.sin(PITCH),Math.cos(PITCH)+h.mvy*.75).normalize();
-  for(const e of m.E){const ex=e.side*.33,ey=.34+.015*Math.sin(t*2.2),ez=-.92;
+  if(h.look){for(const e of m.E){const ex=e.side*.42,ez=-1.42,lx=h.mvx*.08,lz=h.mvy*.08,bl=blink?.15:1;   // flat cartoon eyes on the face, seen from above
+      e.w.position.set(ex,.03,ez);e.w.scale.set(.3,.05,.27*bl);e.i.position.set(ex+lx,.06,ez+lz);e.i.scale.set(.15,.04,.15*bl);
+      e.p.position.set(ex+lx*1.2,.08,ez+lz*1.2);e.p.scale.set(.09,.03,.09*bl);e.g.position.set(ex+lx-.04,.1,ez+lz-.04);e.g.scale.set(.035,.02,.035);
+      e.l.visible=false;e.b.position.set(ex,.05,ez-.4-.04*c);e.b.scale.set(.2,.04,.06);e.b.rotation.set(0,e.side*.18,0);}}
+  else for(const e of m.E){const ex=e.side*.33,ey=.34+.015*Math.sin(t*2.2),ez=-.92;
     e.w.position.set(ex,ey,ez);e.w.scale.setScalar(.25);
     const lx=_ax.x*.15,ly=_ax.y*.15,lz=_ax.z*.15;
     e.i.position.set(ex+lx,ey+ly,ez+lz);e.i.scale.setScalar(.14);
@@ -3703,6 +3725,8 @@ function newGame(){
   if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;roundNews=[];
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
+  // in a ward you play as its alder: the scoreboard and your label show e.g. L.Robinson (scores still go under your own name)
+  player.realName=player.name;if(city.ward){const p=city.ward.alder.split(' ');player.name=p[0][0]+'.'+p.slice(1).join(' ');}
   player.human=true;player.look=city.ward?city.ward.look:null;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
   if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;h.skin=SKINS[r.skin]?r.skin:'classic';h.trail=TRAILS[r.trail]?r.trail:'none';if(!own){h.net=true;h.buf=[];}holes.push(h);}}
   else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
@@ -3811,7 +3835,7 @@ function endGame(){
   const medal=['1st','2nd','3rd'];
   $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
   let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
-  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.name,secs:Math.round(raceT)}).then(()=>showChamp());
+  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)}).then(()=>showChamp());
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   // single player: winning a city unlocks the next one
@@ -4419,7 +4443,9 @@ $('namePinIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='En
 $('name').addEventListener('input',()=>boardName());
 $('dice').addEventListener('click',()=>boardName(true));
 if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();boardName(true);$('mpBtn').textContent='Multiplayer';qmBanner();
-  document.body.classList.add('cloud');cloudApply(p);});
+  document.body.classList.add('cloud');cloudApply(p);wardsCheck();});
+// once the home server knows this is David, bring the ward levels (and a ward he was last playing) back
+function wardsCheck(){if(wardsOk()&&savedWard&&state==='menu'&&cityId==='town'&&!MP.on)pickCity(savedWard);refreshMaps();}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
 function cityUnlockedSkins(){const got=[];for(const[id,s]of Object.entries(SKINS))if(s.city&&beaten.has(s.city)&&!SAVE.owned.includes(id)){SAVE.owned.push(id);got.push(id);}return got;}
 // After a win that gives a new skin: a popup shows it and asks to equip it (it is used from the next round).
@@ -4527,8 +4553,8 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
 $('xTabs').onclick=e=>{const b=e.target.closest('button');if(b){xTab=b.dataset.t;renderExtras();}};
 $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
   if(d.act){const err=t=>{const el=$('meErr');if(el)el.textContent=t;};b.disabled=true;
-    const job=d.act==='claim'?Cloud.claim($('meName').value,$('mePin').value).then(()=>{try{localStorage.setItem('gobbleName',Cloud.player.claimed);$('name').value=Cloud.player.claimed;}catch(e){}chime();renderExtras();})
-      :Cloud.restore($('rsName').value,$('rsPin').value,cloudProfile()).then(p=>{cloudApply(p);try{localStorage.setItem('gobbleName',Cloud.player.claimed);$('name').value=Cloud.player.claimed;}catch(e){}chime();renderExtras();toast('Welcome back, '+Cloud.player.claimed+'!');});
+    const job=d.act==='claim'?Cloud.claim($('meName').value,$('mePin').value).then(()=>{try{localStorage.setItem('gobbleName',Cloud.player.claimed);$('name').value=Cloud.player.claimed;}catch(e){}chime();renderExtras();wardsCheck();})
+      :Cloud.restore($('rsName').value,$('rsPin').value,cloudProfile()).then(p=>{cloudApply(p);try{localStorage.setItem('gobbleName',Cloud.player.claimed);$('name').value=Cloud.player.claimed;}catch(e){}chime();renderExtras();toast('Welcome back, '+Cloud.player.claimed+'!');wardsCheck();});
     job.catch(x=>{b.disabled=false;err(x.message);});return;}
   if(d.skin){SAVE.skin=d.skin;}else if(d.trail){SAVE.trail=d.trail;}
   else if(d.buy){const k=SKINS[d.buy];if(SAVE.coins<k.price)return;SAVE.coins-=k.price;SAVE.owned.push(d.buy);SAVE.skin=d.buy;chime();}
@@ -4571,14 +4597,59 @@ function drawAlder(cv,w){const c=cv.getContext('2d'),S=cv.width,k=S/240,lk=w.loo
   E(120,142,34,26,'#b8505e');E(120,143,28,20,'#2a0a14');E(120,152,16,8,'#d4486f');c.fillStyle='#fff';c.fillRect(102,124,36,6);
   if(lk.stache)E(120,118,22,6,lk.stache);
   c.restore();}
+// ---------- ward tile pictures: a cartoon of the neighbourhood (drawn here, so no image files) ----------
+function drawWardArt(cv,n){const c=cv.getContext('2d'),S=cv.width/400;c.save();c.scale(S,S);const O='#1d2450';
+  const P=(pts,fill,lw=3)=>{c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(const q of pts.slice(1))c.lineTo(q[0],q[1]);c.closePath();c.fillStyle=fill;c.fill();if(lw){c.lineWidth=lw;c.strokeStyle=O;c.lineJoin='round';c.stroke();}};
+  const R=(x,y,w,h,fill,lw=3)=>P([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],fill,lw);
+  const E=(x,y,rx,ry,fill,lw=3)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fillStyle=fill;c.fill();if(lw){c.lineWidth=lw;c.strokeStyle=O;c.stroke();}};
+  const win=(x,y,w,h,cols,rows,col)=>{const gw=w/cols,gh=h/rows;c.fillStyle=col;for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)c.fillRect(x+i*gw+gw*.25,y+j*gh+gh*.25,gw*.5,gh*.5);};
+  const sky=(a,b,sun)=>{const g=c.createLinearGradient(0,0,0,320);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,400,320);
+    if(sun){E(sun[0],sun[1],34,34,sun[2],0);}
+    for(const[x,y,k]of[[70,52,1],[300,40,.8],[200,80,.6]]){c.fillStyle='rgba(255,255,255,.85)';for(const[dx,dy,r]of[[0,0,22],[24,-8,26],[50,2,20],[26,8,22]]){c.beginPath();c.arc(x+dx*k,y+dy*k,r*k,0,TAU);c.fill();}}};
+  const label=t=>{c.font='bold 22px "Lilita One","Arial Rounded MT Bold",sans-serif';c.textAlign='center';c.lineWidth=6;c.strokeStyle=O;c.strokeText(t,200,304);c.fillStyle='#ffd23f';c.fillText(t,200,304);};
+  if(n===42){sky('#ff8a3d','#ffd36b',[330,120,'#fff3b0']);
+    R(0,250,400,70,'#2fbf71',0);c.fillStyle='#29a463';c.fillRect(0,262,400,58);
+    const bl=[[10,140,46,'#f1a35b'],[60,110,40,'#7fc4ff'],[250,150,40,'#ff9f9f'],[345,120,50,'#9ad0ff']];for(const[x,y,w,col]of bl){R(x,y,w,262-y,col);win(x,y+8,w,254-y,3,Math.floor((254-y)/18),'#fff6c8');}
+    R(108,60,64,202,'#2a2e36');R(118,40,44,22,'#2a2e36');R(126,22,28,20,'#2a2e36');c.lineWidth=4;c.strokeStyle=O;for(const x of[132,148]){c.beginPath();c.moveTo(x,22);c.lineTo(x,-4);c.stroke();}win(108,64,64,196,4,11,'#ffd36b');
+    P([[188,262],[194,70],[232,70],[238,262]],'#1f2a3a');c.strokeStyle='#5b6a80';c.lineWidth=2;for(let y=90;y<250;y+=40){c.beginPath();c.moveTo(192,y);c.lineTo(234,y+40);c.moveTo(234,y);c.lineTo(192,y+40);c.stroke();}c.lineWidth=4;c.strokeStyle=O;for(const x of[204,222]){c.beginPath();c.moveTo(x,70);c.lineTo(x,40);c.stroke();}
+    P([[292,262],[296,96],[306,80],[322,80],[330,96],[334,262]],'#9fd4f2');c.beginPath();c.moveTo(313,80);c.lineTo(313,46);c.stroke();
+    const g=c.createLinearGradient(110,200,260,290);g.addColorStop(0,'#f4f8ff');g.addColorStop(.5,'#8aa1b8');g.addColorStop(1,'#e8eef6');
+    c.beginPath();c.ellipse(190,262,92,44,0,Math.PI,0);c.lineTo(282,262);c.quadraticCurveTo(190,250,98,262);c.closePath();c.fillStyle=g;c.fill();c.lineWidth=3;c.strokeStyle=O;c.stroke();
+    c.fillStyle='rgba(255,255,255,.7)';c.beginPath();c.ellipse(160,236,30,8,-.2,0,TAU);c.fill();label('THE LOOP');}
+  if(n===44){sky('#4aa8ff','#bfe6ff',[60,60,'#fff3b0']);R(0,230,400,90,'#5cbf60',0);
+    R(10,120,70,140,'#c96a4a');win(14,130,62,120,3,5,'#fff6c8');R(330,110,64,150,'#a9746a');win(334,120,58,130,3,5,'#fff6c8');
+    R(70,150,260,110,'#8a3a2e');for(let x=78;x<322;x+=26){c.fillStyle='#6e2b22';c.fillRect(x,160,14,90);}R(70,140,260,14,'#2e6b3a');
+    for(const x of[90,310]){R(x-3,40,6,110,'#90a4ae',2);R(x-22,30,44,16,'#fff59d');}
+    R(118,110,8,140,'#4a4a4a',2);R(274,110,8,140,'#4a4a4a',2);R(96,70,208,64,'#c8102e',4);R(108,82,184,40,'#c8102e',0);
+    c.font='bold 30px "Lilita One","Arial Rounded MT Bold",sans-serif';c.textAlign='center';c.fillStyle='#ffffff';c.fillText('WRIGLEY FIELD',200,114);
+    c.fillStyle='#2e6b3a';c.beginPath();c.moveTo(0,262);for(let x=0;x<=400;x+=20)c.quadraticCurveTo(x+10,250,x+20,262);c.lineTo(400,320);c.lineTo(0,320);c.fill();label('WRIGLEYVILLE');}
+  if(n===4){sky('#3d7fe0','#a8dcff',[340,58,'#fff3b0']);R(0,200,400,60,'#3aa0e8',0);c.fillStyle='rgba(255,255,255,.5)';for(let x=10;x<400;x+=46)c.fillRect(x,214+(x%3)*10,22,3);
+    R(0,250,400,70,'#5cbf60',0);
+    c.beginPath();c.moveTo(70,250);c.lineTo(90,150);c.quadraticCurveTo(200,96,310,150);c.lineTo(330,250);c.closePath();c.fillStyle='#c9d3dc';c.fill();c.lineWidth=3;c.strokeStyle=O;c.stroke();
+    c.beginPath();c.moveTo(96,150);c.quadraticCurveTo(200,108,304,150);c.lineWidth=8;c.strokeStyle='#1d2b4f';c.stroke();c.lineWidth=5;c.strokeStyle='#e85d2a';c.beginPath();c.moveTo(100,162);c.quadraticCurveTo(200,124,300,162);c.stroke();
+    R(40,180,320,16,'#efe8d6');for(let x=52;x<350;x+=26){R(x,196,12,60,'#f6f0e2',2);}R(40,252,320,10,'#e2dbc8');
+    label('SOLDIER FIELD');}
+  if(n===25){sky('#ff7aa8','#ffd36b',[60,70,'#fff3b0']);R(0,240,400,80,'#d9c7a6',0);
+    const cs=['#ffd23f','#1fa37a','#e23d6b','#3a86ff','#ff8c42','#8338ec'];
+    R(0,150,70,100,'#e8875a');for(let i=0;i<4;i++)R(6+i*15,160,12,80,cs[i],0);R(330,140,70,110,'#5cc8b8');for(let i=0;i<4;i++)R(336+i*15,150,12,90,cs[i+2],0);
+    c.strokeStyle=O;c.lineWidth=2;c.beginPath();c.moveTo(0,40);c.quadraticCurveTo(200,90,400,40);c.stroke();for(let i=0;i<12;i++){const x=16+i*33,y=40+50*Math.sin(Math.PI*x/400)*.8;R(x,y,24,26,cs[i%6],1.5);}
+    R(92,140,40,120,'#ead9b8');R(268,140,40,120,'#ead9b8');R(84,110,232,38,'#ead9b8');R(96,118,208,22,'#f2e6c8',2);
+    R(96,118,60,22,'#1f8a4c',0);R(244,118,60,22,'#c8243a',0);c.font='bold 15px "Lilita One",sans-serif';c.textAlign='center';c.fillStyle=O;c.fillText('BIENVENIDOS',200,135);
+    P([[76,110],[200,62],[324,110]],'#b5532c');E(200,96,12,12,'#ffffff');label('LITTLE VILLAGE');}
+  if(n===41){sky('#5fb0ff','#d6f0ff',[340,60,'#fff3b0']);R(0,236,400,84,'#8fd07a',0);R(0,258,400,30,'#5d6066',0);c.fillStyle='#fff';for(let x=10;x<400;x+=40)c.fillRect(x,271,22,4);
+    R(170,70,22,170,'#e7e3da');P([[150,70],[212,70],[220,44],[142,44]],'#2f6f9e');R(146,36,70,10,'#e7e3da');
+    R(220,170,170,70,'#d6dde4');R(220,190,170,16,'#3d7fb8',0);for(let x=234;x<390;x+=34){c.beginPath();c.arc(x+12,170,16,Math.PI,0);c.fillStyle='#eef2f5';c.fill();c.lineWidth=3;c.strokeStyle=O;c.stroke();}
+    c.save();c.translate(96,130);c.rotate(-.28);E(0,0,78,13,'#f4f6f8');P([[-10,0],[30,0],[-22,52],[-40,52]],'#e3e7ec');P([[-10,0],[30,0],[-22,-44],[-40,-44]],'#e3e7ec');P([[-74,-2],[-56,-2],[-74,-36],[-86,-36]],'#1f4e9c');
+    for(let x=-40;x<60;x+=12)E(x,-3,3,3,'#3a86ff',0);c.restore();label("O'HARE");}
+  c.restore();}
 {const box=$('wardMaps');for(const id of WARD_ORDER){const w=WARDS[id],b=document.createElement('button');b.className='opt mapc ward';b.dataset.v=id;
-  const cv=document.createElement('canvas');cv.width=cv.height=240;drawAlder(cv,w);b.appendChild(cv);
-  const sp=document.createElement('span');sp.innerHTML=esc(ordinal(w.n))+' Ward<small>'+esc(w.alder)+'</small>';b.appendChild(sp);box.appendChild(b);}}
+  const cv=document.createElement('canvas');cv.width=400;cv.height=320;drawWardArt(cv,w.n);b.appendChild(cv);const nm=w.alder.split(' ');
+  const sp=document.createElement('span');sp.innerHTML=esc(ordinal(w.n))+' Ward<small>Play as '+esc(nm[0][0]+'.'+nm.slice(1).join(' '))+'</small>';b.appendChild(sp);box.appendChild(b);}}
 function pickCity(v){if(cityId===v)return;cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}newTown();}
 // show every city, grey out the ones not won yet, and keep the pick on an open city
 const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#ffd23f" stroke="#1d2450" stroke-width="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#1d2450" stroke-width="2.4"/></svg>';
 const shortName=id=>id==='dc'?'DC':CITIES[id].name;
-function refreshMaps(){const fr=menuFriends;let firstOpen=null,lastOpen='town';const wardOn=!!(CITIES[cityId]&&CITIES[cityId].ward);
+function refreshMaps(){const fr=menuFriends,wk=wardsOk();for(const el of document.querySelectorAll('#step3 .wardh,#wardHint,#wardMaps'))el.style.display=wk?'':'none';let firstOpen=null,lastOpen='town';const wardOn=!!(CITIES[cityId]&&CITIES[cityId].ward);
   $('step3').querySelectorAll('.mapc').forEach(b=>{const v=b.dataset.v,open=cityOpen(v,fr),O=ORD(v),i=O.indexOf(v);
     b.classList.toggle('locked',!open);b.classList.toggle('won',beaten.has(v));b.setAttribute('aria-disabled',open?'false':'true');
     let lk=b.querySelector('.lk');if(!open){if(!lk){lk=document.createElement('i');lk.className='lk';b.appendChild(lk);}

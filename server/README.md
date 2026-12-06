@@ -39,3 +39,11 @@ Run it by hand for testing: `cd server && npm ci && npm start`, then open http:/
 ## Adding another game
 
 Give it its own port and service, add a `hostname:` line for `newgame.davidsbrainrotgames.com` to `tunnel/config.yml`, run `cloudflared tunnel route dns brainrotgames newgame.davidsbrainrotgames.com`, and add a tile to `GAMES` in `hub/index.html`.
+
+### One player in every game
+
+This server keeps the players for every game on the site. Another game's own little server passes `/api/*`
+through to it (Block Party does this from port 8788), so a name + PIN is the same player everywhere. Besides the
+token each game keeps in localStorage, the server sets an HttpOnly `gobbleToken` cookie for the whole site, so the
+same phone is recognized in every game. Block Party's progress is in `bp_saves`, its scores in `bp_scores`
+(`/api/bp/sync`, `/api/bp/score`, `/api/bp/top`).

@@ -328,7 +328,7 @@ CREATE TABLE IF NOT EXISTS bp_scores(id INTEGER PRIMARY KEY, player_id INTEGER N
 CREATE INDEX IF NOT EXISTS bp_scores_top ON bp_scores(mode, day, score DESC);
 CREATE INDEX IF NOT EXISTS bp_scores_player ON bp_scores(player_id);
 `);
-const BP_LEVELS = 60, BP_POWERS = ['rotate', 'bomb', 'shuffle', 'undo', 'line', 'color', 'hammer'];
+const BP_LEVELS = 60, BP_POWERS = ['rotate', 'bomb', 'shuffle', 'undo', 'line', 'color', 'hammer', 'egg'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // Best scores and stars keep the highest value; coins, power-ups and the daily streak come from the newer copy.
 function bpMerge(o, n) {

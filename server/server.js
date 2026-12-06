@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS devices(token_hash TEXT PRIMARY KEY, player_id INTEGE
 
 // rounds remember how long they lasted (added later, so older databases get the column here)
 if (!db.prepare("SELECT 1 FROM pragma_table_info('scores') WHERE name='secs'").get()) db.exec('ALTER TABLE scores ADD COLUMN secs INTEGER DEFAULT 0');
+// one coin wallet shared by every game (empty until the player's first sync after this was added)
+if (!db.prepare("SELECT 1 FROM pragma_table_info('players') WHERE name='wallet'").get()) db.exec('ALTER TABLE players ADD COLUMN wallet INTEGER');
 
 const CITIES = ['town', 'chicago', 'newyork', 'dc', 'london', 'tokyo'];
 const now = () => Date.now();
@@ -118,6 +120,26 @@ const q = {
   stats: db.prepare('SELECT COUNT(*) AS games, SUM(place=1) AS wins, SUM(secs) AS secs FROM scores WHERE player_id=?'),
   named: db.prepare('SELECT * FROM players WHERE claim_name IS NOT NULL'),
 };
+/* ---------------- one coin wallet for every game ----------------
+   Each game sends what changed since it last heard from the server, and gets the shared total back.
+   The first time, the wallet starts as the coins the player already had in each game added together. */
+q.setWallet = db.prepare('UPDATE players SET wallet=? WHERE id=?');
+function walletAdd(id, delta) {
+  const p = q.byId.get(id); let w = p.wallet;
+  if (w == null) {
+    const g = +((JSON.parse(p.profile || '{}').save || {}).coins) || 0, row = q.bpSave.get(id);
+    w = g + (row ? +JSON.parse(row.data).coins || 0 : 0);
+  }
+  w = Math.max(0, Math.min(1e7, Math.round(w + (+delta || 0))));
+  q.setWallet.run(w, id); return w;
+}
+// Gobble Town sends its whole save: a copy newer than the stored one counts its coin change since then.
+function gobbleCoins(id, oldP, inP, prof) {
+  const fresh = inP && inP.save && (+inP.t || 0) > (+oldP.t || 0);
+  const delta = fresh ? Math.round(+inP.save.coins || 0) - Math.round(+(oldP.save || {}).coins || 0) : 0;
+  prof.save.coins = walletAdd(id, delta);
+  return prof;
+}
 const byToken = tok => (tok.length >= 20 && tok.length <= 64 ? q.byOwnToken.get(sha(tok)) || q.byDevice.get(sha(tok)) : null);
 /* ---------------- Gobble Score: one total for everything a player has done ----------------
    The #1 player on this list gives the game its name ("Zed's Gobble Town"). Only players who saved a
@@ -147,8 +169,26 @@ function publicPlayer(p) {
     total: gs.total, parts: gs.parts, rank: i >= 0 ? i + 1 : null, minutes: Math.floor((st.secs || 0) / 60),
     profile: JSON.parse(p.profile || '{}'), best: Object.fromEntries(q.myBest.all(p.id).map(r => [r.city, r.score])) };
 }
+/* ---------------- one player across every game on the site ----------------
+   Besides the token a game keeps in localStorage, the server keeps the player's token in a cookie for the whole
+   site (davidsbrainrotgames.com and every game's subdomain). So the same phone is the same player in Gobble Town,
+   Block Party and any later game, and a phone that lost its localStorage (iPhones clear it after a week away)
+   still gets its player back. The cookie is HttpOnly: page scripts can't read it. */
+const COOKIE = 'gobbleToken';
+function cookieTok(req) { const m = /(?:^|;\s*)gobbleToken=([A-Za-z0-9_-]{20,64})/.exec(req.get('cookie') || ''); return m ? m[1] : ''; }
+function siteDomain(req) {
+  if (process.env.COOKIE_DOMAIN) return process.env.COOKIE_DOMAIN;
+  const h = String(req.get('host') || '').split(':')[0].toLowerCase();
+  if (!h.includes('.') || /^[\d.]+$/.test(h) || /\.(local|lan)$/.test(h)) return '';
+  return h.split('.').slice(-2).join('.');
+}
+function setTok(req, res, tok) {
+  const d = siteDomain(req);
+  res.append('Set-Cookie', `${COOKIE}=${tok}; Path=/; Max-Age=34560000; SameSite=Lax; HttpOnly` + (d ? `; Domain=${d}; Secure` : ''));
+}
+const reqTok = req => String(req.get('x-gobble-token') || '') || cookieTok(req);
 function auth(req, res) {
-  const tok = String(req.get('x-gobble-token') || '');
+  const tok = reqTok(req);
   const p = byToken(tok);
   if (!p) { res.status(401).json({ error: 'unknown player' }); return null; }
   q.seen.run(now(), p.id); return p;
@@ -165,24 +205,31 @@ app.get('/api/health', (req, res) => res.json({ ok: true, server: 'gobbletown', 
 
 // First visit makes a new player; a returning phone sends its token and gets its progress back.
 app.post('/api/hello', (req, res) => {
-  const tok = String(req.get('x-gobble-token') || '');
-  let p = byToken(tok), token = null;
+  const head = String(req.get('x-gobble-token') || ''), ck = cookieTok(req);
+  const byHead = head ? byToken(head) : null, byCk = ck ? byToken(ck) : null;
+  // The phone's own token wins, unless it is a nameless player and the site cookie belongs to a named one.
+  let p = byHead, token = null, use = head;
+  if (!p || (!p.claim_name && byCk && byCk.claim_name)) { p = byCk; use = ck; token = byCk ? ck : null; }
+  if (req.body && req.body.fresh === true) p = null;   // "I'm someone else": a new player on this phone
   if (!p) {
-    token = newToken();
+    token = use = newToken();
     const prof = merge({}, req.body && req.body.profile);
     const r = q.insert.run(sha(token), cleanName(prof.name) || null, JSON.stringify(prof), now(), now());
+    walletAdd(r.lastInsertRowid, 0);
     p = q.byId.get(r.lastInsertRowid);
   } else {
-    const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
+    const old = JSON.parse(p.profile || '{}'), prof = gobbleCoins(p.id, old, req.body && req.body.profile, merge(old, req.body && req.body.profile));
     q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);
     p = q.byId.get(p.id);
   }
+  // Point the site cookie at this player, but never move a named player's cookie to a nameless one.
+  if (use !== ck && (!byCk || !byCk.claim_name || p.claim_name || (req.body && req.body.fresh === true))) setTok(req, res, use);
   res.json(Object.assign({ token }, publicPlayer(p)));
 });
 
 app.put('/api/profile', (req, res) => {
   const p = auth(req, res); if (!p) return;
-  const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
+  const old = JSON.parse(p.profile || '{}'), prof = gobbleCoins(p.id, old, req.body && req.body.profile, merge(old, req.body && req.body.profile));
   q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);   // the board catches up within 3 s
   res.json({ profile: prof });
 });
@@ -262,10 +309,86 @@ app.post('/api/restore', (req, res) => {
   if (!p || !pinOk(pin, p.pin_hash)) { failed(keyN); failed(keyI); return res.status(403).json({ error: 'That name and PIN don’t match.' }); }
   // the saved player's coins, skin and streak win; cities, skins, stickers and stars from this phone are added on
   const prof = merge(Object.assign({}, req.body && req.body.profile, { t: 0 }), JSON.parse(p.profile || '{}'));
+  prof.save.coins = walletAdd(p.id, 0);
   const token = newToken();   // a fresh token for this phone; the player's other phones keep theirs working too
   q.addDevice.run(sha(token), p.id, now());
   q.saveProfile.run(JSON.stringify(prof), null, now(), p.id);
+  setTok(req, res, token);
   res.json(Object.assign({ token }, publicPlayer(q.byId.get(p.id))));
+});
+
+
+/* ---------------- Block Party (blockparty.<site>) ----------------
+   Block Party's own little server passes /api/* through to this one, so both games share the same players,
+   names and PINs. Block Party keeps its progress in bp_saves and its scores in bp_scores. */
+db.exec(`
+CREATE TABLE IF NOT EXISTS bp_saves(player_id INTEGER PRIMARY KEY REFERENCES players(id), data TEXT NOT NULL, t INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS bp_scores(id INTEGER PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id), mode TEXT NOT NULL,
+  score INTEGER NOT NULL, level INTEGER, day TEXT, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS bp_scores_top ON bp_scores(mode, day, score DESC);
+CREATE INDEX IF NOT EXISTS bp_scores_player ON bp_scores(player_id);
+`);
+const BP_LEVELS = 60, BP_POWERS = ['rotate', 'bomb', 'shuffle', 'undo', 'line', 'color', 'hammer', 'egg'];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// Best scores and stars keep the highest value; coins, power-ups and the daily streak come from the newer copy.
+function bpMerge(o, n) {
+  o = o && typeof o === 'object' ? o : {}; n = n && typeof n === 'object' ? n : {};
+  const newer = (+n.t || 0) >= (+o.t || 0) ? n : o, older = newer === n ? o : n;
+  const num = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0)));
+  const adv = [];
+  for (let i = 0; i < BP_LEVELS; i++) { const v = Math.max(num((o.adv || [])[i], 3), num((n.adv || [])[i], 3)); if (!v) break; adv.push(v); }
+  const puz = [];
+  for (let i = 0; i < 40; i++) { const v = Math.max(num((o.puz || [])[i], 3), num((n.puz || [])[i], 3)); if (!v) break; puz.push(v); }
+  const inv = {}; for (const k of BP_POWERS) inv[k] = num((newer.inv || {})[k] ?? (older.inv || {})[k], 999);
+  const od = older.daily || {}, nd = newer.daily || {};
+  const daily = { date: DAY.test(nd.date) ? nd.date : '', best: num(nd.best, 1e7), streak: num(nd.streak, 3650), last: DAY.test(nd.last) ? nd.last : '' };
+  if (od.date === daily.date) daily.best = Math.max(daily.best, num(od.best, 1e7));
+  // login streak: the copy with the latest day; today's challenges: the newer copy, with progress kept from both when they are for the same day
+  const lg = x => x && DAY.test(x.last) ? { last: x.last, streak: num(x.streak, 3650) } : { last: '', streak: 0 }, l1 = lg(newer.login), l2 = lg(older.login), login = l2.last > l1.last ? l2 : l1;
+  const cl = c => c && DAY.test(c.date) && Array.isArray(c.list) ? { date: c.date, list: c.list.slice(0, 5).map(x => ({ id: String((x || {}).id || '').slice(0, 12), n: num((x || {}).n, 1e7), got: (x || {}).got ? 1 : 0 })) } : null;
+  let ch = cl(newer.ch); const oc = cl(older.ch);
+  if (ch && oc && oc.date === ch.date) ch.list.forEach(x => { const y = oc.list.find(y => y.id === x.id); if (y) { x.n = Math.max(x.n, y.n); x.got = x.got || y.got; } });
+  if (!ch) ch = oc;
+  const out = { t: Math.max(+o.t || 0, +n.t || 0), best: Math.max(num(o.best, 1e8), num(n.best, 1e8)), blitzBest: Math.max(num(o.blitzBest, 1e8), num(n.blitzBest, 1e8)), coins: num(newer.coins, 1e7),
+    games: Math.max(num(o.games, 1e7), num(n.games, 1e7)), inv, adv, puz, daily, login,
+    owned: uniq(o.owned, n.owned).slice(0, 60), skin: typeof newer.skin === 'string' ? newer.skin.slice(0, 20) : 'classic' };
+  if (ch) out.ch = ch;
+  return out;
+}
+q.bpSave = db.prepare('SELECT data FROM bp_saves WHERE player_id=?');
+q.bpPut = db.prepare('INSERT INTO bp_saves(player_id,data,t) VALUES(?,?,?) ON CONFLICT(player_id) DO UPDATE SET data=excluded.data, t=excluded.t');
+q.bpAdd = db.prepare('INSERT INTO bp_scores(player_id,mode,score,level,day,at) VALUES(?,?,?,?,?,?)');
+q.bpTop = db.prepare(`SELECT p.claim_name AS name, MAX(s.score) AS score, s.player_id AS id FROM bp_scores s JOIN players p ON p.id=s.player_id
+  WHERE s.mode=? AND (? IS NULL OR s.day=?) AND p.claim_name IS NOT NULL GROUP BY s.player_id ORDER BY score DESC, MIN(s.at) LIMIT 50`);
+q.bpStars = db.prepare('SELECT b.player_id AS id, p.claim_name AS name, b.data FROM bp_saves b JOIN players p ON p.id=b.player_id WHERE p.claim_name IS NOT NULL');
+const bpRow = (r, me) => ({ name: r.name, score: r.score, you: r.id === me || undefined });
+const bpBoard = (rows, me) => { const L = rows.filter(r => !badName(r.name)), i = L.findIndex(r => r.id === me); return { list: L.slice(0, 20).map(r => bpRow(r, me)), you: i >= 0 ? { rank: i + 1, score: L[i].score } : null }; };
+
+// Sends this phone's Block Party progress, gets back the merged copy (with whatever another phone saved).
+app.post('/api/bp/sync', (req, res) => {
+  const p = auth(req, res); if (!p) return;
+  const row = q.bpSave.get(p.id), inc = (req.body || {}).save || {}, merged = bpMerge(row ? JSON.parse(row.data) : {}, inc);
+  // shared coins: Block Party sends cb, the total it last got from the server; a first sync adds all of its coins
+  const delta = typeof inc.cb === 'number' ? Math.round(+inc.coins || 0) - inc.cb : row ? 0 : Math.round(+inc.coins || 0);
+  merged.coins = merged.cb = walletAdd(p.id, delta);
+  q.bpPut.run(p.id, JSON.stringify(merged), now());
+  res.json({ save: merged, player: { name: p.claim_name || p.name || '', claimed: p.claim_name || null, hasPin: !!p.pin_hash } });
+});
+app.post('/api/bp/score', (req, res) => {
+  const p = auth(req, res); if (!p) return;
+  const b = req.body || {}, mode = String(b.mode || ''), score = Math.round(+b.score || 0);
+  if (!['classic', 'daily', 'adventure', 'blitz'].includes(mode) || !(score >= 0) || score > 1e7) return res.status(400).json({ error: 'bad score' });
+  const day = DAY.test(b.day || '') ? b.day : null, level = Math.max(0, Math.min(BP_LEVELS, Math.round(+b.level || 0))) || null;
+  q.bpAdd.run(p.id, mode, score, level, mode === 'daily' ? day : null, now());
+  res.json({ ok: true });
+});
+// The Block Party boards: best Classic game ever, best 90-second Blitz, today's Daily Puzzle, and Adventure stars.
+app.get('/api/bp/top', (req, res) => {
+  const tok = reqTok(req), me = (tok && byToken(tok) || {}).id;
+  const day = DAY.test(String(req.query.day || '')) ? String(req.query.day) : new Date().toISOString().slice(0, 10);
+  const stars = q.bpStars.all().map(r => { let d = {}; try { d = JSON.parse(r.data); } catch (e) {} return { id: r.id, name: r.name, score: (d.adv || []).reduce((a, b) => a + (+b || 0), 0) }; })
+    .filter(r => r.score > 0).sort((a, b) => b.score - a.score || a.id - b.id);
+  res.json({ classic: bpBoard(q.bpTop.all('classic', null, null), me), blitz: bpBoard(q.bpTop.all('blitz', null, null), me), daily: bpBoard(q.bpTop.all('daily', day, day), me), stars: bpBoard(stars, me), day });
 });
 
 /* ---------------- Multiplayer lobby: tap Multiplayer, get matched with whoever else is waiting ----------------

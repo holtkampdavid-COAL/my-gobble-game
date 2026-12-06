@@ -337,6 +337,8 @@ function bpMerge(o, n) {
   const num = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0)));
   const adv = [];
   for (let i = 0; i < BP_LEVELS; i++) { const v = Math.max(num((o.adv || [])[i], 3), num((n.adv || [])[i], 3)); if (!v) break; adv.push(v); }
+  const puz = [];
+  for (let i = 0; i < 40; i++) { const v = Math.max(num((o.puz || [])[i], 3), num((n.puz || [])[i], 3)); if (!v) break; puz.push(v); }
   const inv = {}; for (const k of BP_POWERS) inv[k] = num((newer.inv || {})[k] ?? (older.inv || {})[k], 999);
   const od = older.daily || {}, nd = newer.daily || {};
   const daily = { date: DAY.test(nd.date) ? nd.date : '', best: num(nd.best, 1e7), streak: num(nd.streak, 3650), last: DAY.test(nd.last) ? nd.last : '' };
@@ -348,7 +350,7 @@ function bpMerge(o, n) {
   if (ch && oc && oc.date === ch.date) ch.list.forEach(x => { const y = oc.list.find(y => y.id === x.id); if (y) { x.n = Math.max(x.n, y.n); x.got = x.got || y.got; } });
   if (!ch) ch = oc;
   const out = { t: Math.max(+o.t || 0, +n.t || 0), best: Math.max(num(o.best, 1e8), num(n.best, 1e8)), blitzBest: Math.max(num(o.blitzBest, 1e8), num(n.blitzBest, 1e8)), coins: num(newer.coins, 1e7),
-    games: Math.max(num(o.games, 1e7), num(n.games, 1e7)), inv, adv, daily, login,
+    games: Math.max(num(o.games, 1e7), num(n.games, 1e7)), inv, adv, puz, daily, login,
     owned: uniq(o.owned, n.owned).slice(0, 60), skin: typeof newer.skin === 'string' ? newer.skin.slice(0, 20) : 'classic' };
   if (ch) out.ch = ch;
   return out;

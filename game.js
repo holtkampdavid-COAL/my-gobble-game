@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=25';
+import { CanvasView, paintRoads } from './canvas-view.js?v=26';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=25';
-import { Cloud } from './cloud.js?v=25';
-import qrcode from './vendor/qrcode.mjs?v=25';
-import { GEO } from './city-geo.js?v=25';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=26';
+import { Cloud } from './cloud.js?v=26';
+import qrcode from './vendor/qrcode.mjs?v=26';
+import { GEO } from './city-geo.js?v=26';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -4222,7 +4222,9 @@ let nameT=0;
 // NAME.state: '' not checked yet, 'ok' this device owns the name and it has a PIN, 'new' free (or ours) but needs a PIN,
 // 'taken' someone has it with a PIN (the right PIN brings it here), 'blocked' someone has it with no PIN, 'bad' not allowed.
 const NAME={state:'',name:''};
-function namePinUI(show){$('namePin').classList.toggle('hidden',!show);}
+// New name: make up a PIN (shown as numbers). Taken name: type the PIN you made (hidden).
+function namePinUI(show,kind){$('namePin').classList.toggle('hidden',!show);const i=$('namePinIn');
+  if(kind==='new'){i.placeholder='Make up 4 numbers';i.type='tel';}else if(kind==='taken'){i.placeholder='Your PIN';i.type='password';}}
 function nameSay(t,cls){const el=$('nameMsg');el.className='namemsg'+(cls?' '+cls:'');el.textContent=t;}
 function playingAs(P){return P.rank===1&&P.total>500?'✓ You are #1! The game is named after you.':P.rank?'✓ Playing as '+P.claimed+' (#'+P.rank+' on the champions board).':'✓ Playing as '+P.claimed+'.';}
 function checkName(){const n=$('name').value.trim();
@@ -4230,10 +4232,10 @@ function checkName(){const n=$('name').value.trim();
   if(!nameOk()){NAME.state='';namePinUI(false);nameSay('Your name goes on the champions board.');return Promise.resolve();}
   return Cloud.setName(n,'',true).then(P=>{if($('name').value.trim()!==n)return;NAME.name=n;
       if(P.status==='mine'&&P.mineHasPin){NAME.state='ok';namePinUI(false);nameSay(playingAs(P),'ok');showChamp();return;}
-      NAME.state='new';namePinUI(true);nameSay('Pick a 4-number PIN. It lets you play as '+n+' on any device.');})
+      NAME.state='new';namePinUI(true,'new');nameSay('New player! Make up any 4 numbers for your PIN and remember them. It’s your passcode to play as '+n+' on any phone and in every game.','ok');})
     .catch(e=>{if($('name').value.trim()!==n)return;const d=e.data||{};NAME.name=n;
-      NAME.state=d.taken?(d.hasPin?'taken':'blocked'):'bad';namePinUI(NAME.state==='taken');
-      nameSay(NAME.state==='taken'?d.name+' is taken. If that’s you, type your PIN.':NAME.state==='blocked'?'Someone already has the name '+d.name+'. Pick another name.':e.message,'bad');});}
+      NAME.state=d.taken?(d.hasPin?'taken':'blocked'):'bad';namePinUI(NAME.state==='taken','taken');
+      nameSay(NAME.state==='taken'?d.name+' already plays here. If that’s you, type the PIN you made. If not, pick another name.':NAME.state==='blocked'?'Someone already has the name '+d.name+'. Pick another name.':e.message,'bad');});}
 function boardName(now){if(!Cloud.on)return;clearTimeout(nameT);NAME.state='';nameT=setTimeout(checkName,now?0:700);}
 // Is the name ready to play? Saves a new name with its PIN, or brings a taken name here with the right PIN. (Always yes without the home server.)
 let nameBusy=null;
@@ -4244,7 +4246,7 @@ async function nameReady(quiet){if(!nameOk())return false;if(!Cloud.on)return tr
     if(NAME.state==='ok')return true;
     if(NAME.state!=='new'&&NAME.state!=='taken')return false;
     const pin=$('namePinIn').value.trim();
-    if(!/^\d{4}$/.test(pin)){if(!quiet)nameSay(NAME.state==='taken'?'Type the 4-number PIN for '+n+'.':'Pick a 4-number PIN for '+n+'.','bad');return false;}
+    if(!/^\d{4}$/.test(pin)){if(!quiet)nameSay(NAME.state==='taken'?'Type the 4-number PIN you made for '+n+'.':'Make up 4 numbers for your PIN, and remember them.','bad');return false;}
     try{if(NAME.state==='taken'){cloudApply(await Cloud.restore(n,pin,cloudProfile()));toast('Welcome back, '+n+'!');}
       else{await Cloud.setName(n,pin);toast('Saved! Use PIN '+pin+' to play as '+n+' on any device.');}
       chime();$('namePinIn').value='';await checkName();return NAME.state==='ok';}

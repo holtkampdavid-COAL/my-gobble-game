@@ -317,8 +317,16 @@ function bpMerge(o, n) {
   const od = older.daily || {}, nd = newer.daily || {};
   const daily = { date: DAY.test(nd.date) ? nd.date : '', best: num(nd.best, 1e7), streak: num(nd.streak, 3650), last: DAY.test(nd.last) ? nd.last : '' };
   if (od.date === daily.date) daily.best = Math.max(daily.best, num(od.best, 1e7));
-  return { t: Math.max(+o.t || 0, +n.t || 0), best: Math.max(num(o.best, 1e8), num(n.best, 1e8)), blitzBest: Math.max(num(o.blitzBest, 1e8), num(n.blitzBest, 1e8)), coins: num(newer.coins, 1e7),
-    games: Math.max(num(o.games, 1e7), num(n.games, 1e7)), inv, adv, daily };
+  // login streak: the copy with the latest day; today's challenges: the newer copy, with progress kept from both when they are for the same day
+  const lg = x => x && DAY.test(x.last) ? { last: x.last, streak: num(x.streak, 3650) } : { last: '', streak: 0 }, l1 = lg(newer.login), l2 = lg(older.login), login = l2.last > l1.last ? l2 : l1;
+  const cl = c => c && DAY.test(c.date) && Array.isArray(c.list) ? { date: c.date, list: c.list.slice(0, 5).map(x => ({ id: String((x || {}).id || '').slice(0, 12), n: num((x || {}).n, 1e7), got: (x || {}).got ? 1 : 0 })) } : null;
+  let ch = cl(newer.ch); const oc = cl(older.ch);
+  if (ch && oc && oc.date === ch.date) ch.list.forEach(x => { const y = oc.list.find(y => y.id === x.id); if (y) { x.n = Math.max(x.n, y.n); x.got = x.got || y.got; } });
+  if (!ch) ch = oc;
+  const out = { t: Math.max(+o.t || 0, +n.t || 0), best: Math.max(num(o.best, 1e8), num(n.best, 1e8)), blitzBest: Math.max(num(o.blitzBest, 1e8), num(n.blitzBest, 1e8)), coins: num(newer.coins, 1e7),
+    games: Math.max(num(o.games, 1e7), num(n.games, 1e7)), inv, adv, daily, login };
+  if (ch) out.ch = ch;
+  return out;
 }
 q.bpSave = db.prepare('SELECT data FROM bp_saves WHERE player_id=?');
 q.bpPut = db.prepare('INSERT INTO bp_saves(player_id,data,t) VALUES(?,?,?) ON CONFLICT(player_id) DO UPDATE SET data=excluded.data, t=excluded.t');

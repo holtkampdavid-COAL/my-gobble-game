@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS devices(token_hash TEXT PRIMARY KEY, player_id INTEGE
 
 // rounds remember how long they lasted (added later, so older databases get the column here)
 if (!db.prepare("SELECT 1 FROM pragma_table_info('scores') WHERE name='secs'").get()) db.exec('ALTER TABLE scores ADD COLUMN secs INTEGER DEFAULT 0');
+// one coin wallet shared by every game (empty until the player's first sync after this was added)
+if (!db.prepare("SELECT 1 FROM pragma_table_info('players') WHERE name='wallet'").get()) db.exec('ALTER TABLE players ADD COLUMN wallet INTEGER');
 
 const CITIES = ['town', 'chicago', 'newyork', 'dc', 'london', 'tokyo'];
 const now = () => Date.now();
@@ -118,6 +120,26 @@ const q = {
   stats: db.prepare('SELECT COUNT(*) AS games, SUM(place=1) AS wins, SUM(secs) AS secs FROM scores WHERE player_id=?'),
   named: db.prepare('SELECT * FROM players WHERE claim_name IS NOT NULL'),
 };
+/* ---------------- one coin wallet for every game ----------------
+   Each game sends what changed since it last heard from the server, and gets the shared total back.
+   The first time, the wallet starts as the coins the player already had in each game added together. */
+q.setWallet = db.prepare('UPDATE players SET wallet=? WHERE id=?');
+function walletAdd(id, delta) {
+  const p = q.byId.get(id); let w = p.wallet;
+  if (w == null) {
+    const g = +((JSON.parse(p.profile || '{}').save || {}).coins) || 0, row = q.bpSave.get(id);
+    w = g + (row ? +JSON.parse(row.data).coins || 0 : 0);
+  }
+  w = Math.max(0, Math.min(1e7, Math.round(w + (+delta || 0))));
+  q.setWallet.run(w, id); return w;
+}
+// Gobble Town sends its whole save: a copy newer than the stored one counts its coin change since then.
+function gobbleCoins(id, oldP, inP, prof) {
+  const fresh = inP && inP.save && (+inP.t || 0) > (+oldP.t || 0);
+  const delta = fresh ? Math.round(+inP.save.coins || 0) - Math.round(+(oldP.save || {}).coins || 0) : 0;
+  prof.save.coins = walletAdd(id, delta);
+  return prof;
+}
 const byToken = tok => (tok.length >= 20 && tok.length <= 64 ? q.byOwnToken.get(sha(tok)) || q.byDevice.get(sha(tok)) : null);
 /* ---------------- Gobble Score: one total for everything a player has done ----------------
    The #1 player on this list gives the game its name ("Zed's Gobble Town"). Only players who saved a
@@ -193,9 +215,10 @@ app.post('/api/hello', (req, res) => {
     token = use = newToken();
     const prof = merge({}, req.body && req.body.profile);
     const r = q.insert.run(sha(token), cleanName(prof.name) || null, JSON.stringify(prof), now(), now());
+    walletAdd(r.lastInsertRowid, 0);
     p = q.byId.get(r.lastInsertRowid);
   } else {
-    const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
+    const old = JSON.parse(p.profile || '{}'), prof = gobbleCoins(p.id, old, req.body && req.body.profile, merge(old, req.body && req.body.profile));
     q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);
     p = q.byId.get(p.id);
   }
@@ -206,7 +229,7 @@ app.post('/api/hello', (req, res) => {
 
 app.put('/api/profile', (req, res) => {
   const p = auth(req, res); if (!p) return;
-  const prof = merge(JSON.parse(p.profile || '{}'), req.body && req.body.profile);
+  const old = JSON.parse(p.profile || '{}'), prof = gobbleCoins(p.id, old, req.body && req.body.profile, merge(old, req.body && req.body.profile));
   q.saveProfile.run(JSON.stringify(prof), cleanName(prof.name) || null, now(), p.id);   // the board catches up within 3 s
   res.json({ profile: prof });
 });
@@ -286,6 +309,7 @@ app.post('/api/restore', (req, res) => {
   if (!p || !pinOk(pin, p.pin_hash)) { failed(keyN); failed(keyI); return res.status(403).json({ error: 'That name and PIN don’t match.' }); }
   // the saved player's coins, skin and streak win; cities, skins, stickers and stars from this phone are added on
   const prof = merge(Object.assign({}, req.body && req.body.profile, { t: 0 }), JSON.parse(p.profile || '{}'));
+  prof.save.coins = walletAdd(p.id, 0);
   const token = newToken();   // a fresh token for this phone; the player's other phones keep theirs working too
   q.addDevice.run(sha(token), p.id, now());
   q.saveProfile.run(JSON.stringify(prof), null, now(), p.id);
@@ -340,7 +364,10 @@ const bpBoard = (rows, me) => { const L = rows.filter(r => !badName(r.name)), i 
 // Sends this phone's Block Party progress, gets back the merged copy (with whatever another phone saved).
 app.post('/api/bp/sync', (req, res) => {
   const p = auth(req, res); if (!p) return;
-  const row = q.bpSave.get(p.id), merged = bpMerge(row ? JSON.parse(row.data) : {}, (req.body || {}).save);
+  const row = q.bpSave.get(p.id), inc = (req.body || {}).save || {}, merged = bpMerge(row ? JSON.parse(row.data) : {}, inc);
+  // shared coins: Block Party sends cb, the total it last got from the server; a first sync adds all of its coins
+  const delta = typeof inc.cb === 'number' ? Math.round(+inc.coins || 0) - inc.cb : row ? 0 : Math.round(+inc.coins || 0);
+  merged.coins = merged.cb = walletAdd(p.id, delta);
   q.bpPut.run(p.id, JSON.stringify(merged), now());
   res.json({ save: merged, player: { name: p.claim_name || p.name || '', claimed: p.claim_name || null, hasPin: !!p.pin_hash } });
 });

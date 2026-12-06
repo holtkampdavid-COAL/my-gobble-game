@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=26';
+import { CanvasView, paintRoads } from './canvas-view.js?v=27';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=26';
-import { Cloud } from './cloud.js?v=26';
-import qrcode from './vendor/qrcode.mjs?v=26';
-import { GEO } from './city-geo.js?v=26';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=27';
+import { Cloud } from './cloud.js?v=27';
+import qrcode from './vendor/qrcode.mjs?v=27';
+import { GEO } from './city-geo.js?v=27';
+import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=27';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -57,6 +58,10 @@ const T={
   R_rowhouse:{w:26,d:44,h:80,pts:0}, R_brownstone:{w:26,d:50,h:90,pts:0}, R_terrace:{w:26,d:46,h:100,pts:0}, R_dcrow:{w:24,d:46,h:70,pts:0}, R_tenement:{w:44,d:56,h:120,pts:0}, R_pencil:{w:24,d:30,h:120,pts:0}, ctn:{w:80,d:30,h:26,pts:10},
   S_office:{w:66,d:66,h:140,pts:0}, S_apt:{w:50,d:50,h:140,pts:0}, S_slab:{w:110,d:46,h:100,pts:0}, S_glass:{w:80,d:80,h:200,pts:0}, S_step:{w:84,d:84,h:180,pts:0}, S_books:{w:74,d:52,h:110,pts:0}, S_box:{w:82,d:32,h:80,pts:0}, arena:{w:230,d:190,h:80,pts:420}, hospital:{w:220,d:170,h:116,pts:400}, mallblock:{w:242,d:174,h:60,pts:380}, condo:{w:210,d:190,h:216,pts:450}, garage:{w:200,d:182,h:64,pts:300}, twin:{w:212,d:182,h:409,pts:600}, castle:{w:140,d:140,h:150,pts:400,rr:180},
 };
+// Chicago ward landmarks (ward levels)
+Object.assign(T,{wrigley:{w:250,d:230,h:70,pts:800,rr:235}, soldier:{w:270,d:220,h:78,pts:800,rr:235}, fieldmuseum:{w:150,d:100,h:72,pts:150}, mccormick:{w:230,d:190,h:80,pts:420},
+  lvarch:{w:120,d:22,h:70,pts:120}, mexart:{w:130,d:96,h:52,pts:120}, mural:{w:44,d:8,h:24,pts:5}, pylon:{w:12,d:12,h:44,pts:4},
+  terminal:{w:300,d:120,h:56,pts:600,rr:235}, atctower:{w:56,d:56,h:230,pts:300,rr:180}, plane:{w:120,d:110,h:34,pts:120}, trumptower:{w:96,d:96,h:520,pts:600,rr:225}});
 // size for eating comes from the footprint only, so a landmark goes down as soon as its base fits in the hole (rr just marks landmarks)
 const VEH_K=new Set(['car','taxi','cab','bus','dbus','fire','garbage','icecream','speedboat','sailboat','tug','watertaxi','tourboat','yacht']);
 for(const k in T){T[k].r=Math.hypot(T[k].w,T[k].d)/2*0.75;T[k].k=k;if(T[k].rr)T[k].pts=Math.max(40,Math.round(T[k].pts*Math.min(1,T[k].r/120)));
@@ -71,7 +76,7 @@ const UNLOCKS=[['car','','You can gobble CARS!'],['tree','','Now TREES!'],['icec
   ['pagoda','','The PAGODA!'],['buckingham','','BUCKINGHAM FOUNTAIN!'],['whitehouse','','The WHITE HOUSE!'],['lincoln','','The LINCOLN MEMORIAL!'],
   ['stpauls','',"ST PAUL'S!"],['chrysler','','The CHRYSLER BUILDING!'],['wamonument','','The WASHINGTON MONUMENT!'],['bigben','','BIG BEN!'],
   ['hancock','','The HANCOCK!'],['liberty','','The STATUE OF LIBERTY!'],['eye','','The LONDON EYE!'],['empire','','The EMPIRE STATE!'],
-  ['tokyotower','','TOKYO TOWER!'],['speedboat','','SPEEDBOATS!'],['sailboat','','SAILBOATS!'],['tug','','TUGBOATS!'],['watertaxi','','WATER TAXIS!'],['yacht','','YACHTS!'],['tourboat','','TOUR BOATS!'],['grave','','GRAVESTONES!'],['mausoleum','','MAUSOLEUMS!'],['monument','','MONUMENTS!'],['cemgate','','ROSEHILL GATE!'],['willis','','WILLIS TOWER!'],['cityhall','','CITY HALL!'],['capitol','','The CAPITOL!'],['towerbridge','','TOWER BRIDGE!'],['skytree','','The SKYTREE!'],['robot','','The GIANT ROBOT!'],['stadium','','The STADIUM!'],['fountain','','Fountains!'],['ferris','','The FERRIS WHEEL!!'],['tower','','SKYSCRAPERS!!'],['bungalow','','BUNGALOWS!'],['threeflat','','THREE-FLATS!'],['brownstone','','BROWNSTONES!'],['tenement','','TENEMENTS!'],['nysetback','','ART DECO TOWERS!'],['federal','','GOVERNMENT BUILDINGS!'],['dcrow','','PAINTED ROWHOUSES!'],['terrace','','TERRACE HOUSES!'],['victorian','','VICTORIAN HOUSES!'],['pub','','PUBS!'],['gherkin','','The GHERKIN!'],['shard','','The SHARD!'],['jhouse','','JAPANESE HOUSES!'],['pencil','','PENCIL BUILDINGS!'],['konbini','','CORNER STORES!'],['tkapt','','APARTMENT BLOCKS!'],['castle','','The CASTLE!'],['tlight','','TRAFFIC LIGHTS!'],['flr','','TOWER FLOORS! Knock them over!'],['apt','','APARTMENT FLOORS!'],['rhf','','ROW HOUSE FLOORS!'],['bsf','','BROWNSTONE FLOORS!'],['tef','','TERRACE FLOORS!'],['dcf','','ROWHOUSE FLOORS!'],['tnf','','TENEMENT FLOORS!'],['pcf','','PENCIL TOWER FLOORS!'],['book','','GIANT BOOKS!'],['ctn','','SHIPPING CONTAINERS!'],['gls','','GLASS TOWER FLOORS!'],['slab','','SLAB BLOCKS!'],['stp1','','WEDDING-CAKE TOWERS!'],['garage','','PARKING GARAGES!'],['hospital','','HOSPITALS!'],['condo','','CONDO TOWERS!'],['twin','','TWIN TOWERS!'],['mallblock','','SHOPPING MALLS!'],['arena','','ARENAS!']].sort((a,b)=>T[a[0]].r-T[b[0]].r);
+  ['tokyotower','','TOKYO TOWER!'],['speedboat','','SPEEDBOATS!'],['sailboat','','SAILBOATS!'],['tug','','TUGBOATS!'],['watertaxi','','WATER TAXIS!'],['yacht','','YACHTS!'],['tourboat','','TOUR BOATS!'],['grave','','GRAVESTONES!'],['mausoleum','','MAUSOLEUMS!'],['monument','','MONUMENTS!'],['cemgate','','ROSEHILL GATE!'],['willis','','WILLIS TOWER!'],['cityhall','','CITY HALL!'],['capitol','','The CAPITOL!'],['towerbridge','','TOWER BRIDGE!'],['skytree','','The SKYTREE!'],['robot','','The GIANT ROBOT!'],['stadium','','The STADIUM!'],['fountain','','Fountains!'],['ferris','','The FERRIS WHEEL!!'],['tower','','SKYSCRAPERS!!'],['bungalow','','BUNGALOWS!'],['threeflat','','THREE-FLATS!'],['brownstone','','BROWNSTONES!'],['tenement','','TENEMENTS!'],['nysetback','','ART DECO TOWERS!'],['federal','','GOVERNMENT BUILDINGS!'],['dcrow','','PAINTED ROWHOUSES!'],['terrace','','TERRACE HOUSES!'],['victorian','','VICTORIAN HOUSES!'],['pub','','PUBS!'],['gherkin','','The GHERKIN!'],['shard','','The SHARD!'],['jhouse','','JAPANESE HOUSES!'],['pencil','','PENCIL BUILDINGS!'],['konbini','','CORNER STORES!'],['tkapt','','APARTMENT BLOCKS!'],['castle','','The CASTLE!'],['tlight','','TRAFFIC LIGHTS!'],['flr','','TOWER FLOORS! Knock them over!'],['apt','','APARTMENT FLOORS!'],['rhf','','ROW HOUSE FLOORS!'],['bsf','','BROWNSTONE FLOORS!'],['tef','','TERRACE FLOORS!'],['dcf','','ROWHOUSE FLOORS!'],['tnf','','TENEMENT FLOORS!'],['pcf','','PENCIL TOWER FLOORS!'],['book','','GIANT BOOKS!'],['ctn','','SHIPPING CONTAINERS!'],['gls','','GLASS TOWER FLOORS!'],['slab','','SLAB BLOCKS!'],['stp1','','WEDDING-CAKE TOWERS!'],['garage','','PARKING GARAGES!'],['hospital','','HOSPITALS!'],['condo','','CONDO TOWERS!'],['twin','','TWIN TOWERS!'],['mallblock','','SHOPPING MALLS!'],['arena','','ARENAS!'],['wrigley','','WRIGLEY FIELD!'],['soldier','','SOLDIER FIELD!'],['fieldmuseum','','The FIELD MUSEUM!'],['mccormick','','McCORMICK PLACE!'],['lvarch','','The LITTLE VILLAGE ARCH!'],['mexart','','The MEXICAN ART MUSEUM!'],['mural','','MURALS!'],['pylon','','RAINBOW PYLONS!'],['terminal','',"O'HARE TERMINALS!"],['atctower','','The CONTROL TOWER!'],['plane','','AIRPLANES!'],['trumptower','','TRUMP TOWER!']].sort((a,b)=>T[a[0]].r-T[b[0]].r);
 let UNL=UNLOCKS;   // only the unlocks this map actually has
 const WSPD={duck:[10,25],dog:[18,42],cat:[8,22],pigeon:[6,16],person:[10,20]};
 const CAR_COLS=['#e74c3c','#3498db','#2ecc71','#9b59b6','#f1c40f','#ecf0f1','#ff8c42','#1abc9c'];
@@ -94,15 +99,20 @@ const CITIES={
   london:{name:'London',emoji:'',plan:()=>PLANS.london(),left:true,extra:['postbox','phone'],cars:['car','car','cab','cab','cab','garbage','fire'],bus:'dbus'},
   tokyo:{name:'Tokyo',emoji:'',plan:()=>PLANS.tokyo(),left:true,sakura:true,extra:['vending'],cars:['car','car','car','taxi','car','garbage','fire'],bus:'bus'},
 };
+// Chicago ward levels: each ward is its own map, played as that ward's alder
+for(const id of WARD_ORDER){const w=WARDS[id];CITIES[id]={name:ordinal(w.n)+' Ward',ward:w,plan:()=>PLANS.ward(id),cars:['car','car','car','car','taxi','icecream','garbage','fire'],bus:'bus',
+  extra:w.n===25?['mural','cart']:null};}
 let cityId='town';try{cityId=localStorage.getItem('gobbleMap')||'town';}catch(e){}if(!CITIES[cityId])cityId='town';
 // City progress: single player starts in Gobble Town and finishing 1st in a city unlocks the next one.
 // Beaten cities are saved on this phone. Single player can pick any beaten city plus the next one to win;
 // Play with friends can pick Gobble Town and any beaten city.
 const CITY_ORDER=['town','chicago','newyork','dc','london','tokyo'];
 let beaten=new Set();try{beaten=new Set(JSON.parse(localStorage.getItem('gobbleBeat')||'[]').filter(c=>CITIES[c]));}catch(e){}
-function cityOpen(id,friends){const i=CITY_ORDER.indexOf(id);if(i<=0||beaten.has(id))return true;return !friends&&beaten.has(CITY_ORDER[i-1]);}
+// the cities and the wards are two separate ladders: win one to open the next one on the same ladder
+const ORD=id=>CITIES[id]&&CITIES[id].ward?WARD_ORDER:CITY_ORDER;
+function cityOpen(id,friends){const O=ORD(id),i=O.indexOf(id);if(i<=0||beaten.has(id))return true;return !friends&&beaten.has(O[i-1]);}
 function beatCity(id){if(beaten.has(id))return null;beaten.add(id);try{localStorage.setItem('gobbleBeat',JSON.stringify([...beaten]));}catch(e){}cloudDirty();
-  const nx=CITY_ORDER[CITY_ORDER.indexOf(id)+1];return nx&&!beaten.has(nx)?nx:null;}
+  const O=ORD(id),nx=O[O.indexOf(id)+1];return nx&&!beaten.has(nx)?nx:null;}
 let city=CITIES[cityId];
 let objs=[],blocks=[];
 function mk(k,x,y,o){if(k==='tree'&&city.sakura&&Math.random()<.55)k='sakura';const t=T[k];
@@ -428,13 +438,14 @@ function spawnTraffic(n){const cars=[];
 
 /* ================= natural cities ================= */
 const MR=8,MN=W/MR;let MASK=new Uint8Array(MN*MN);
-function buildMask(G){MASK=new Uint8Array(MN*MN);
+function buildMask(G){MASK=new Uint8Array(MN*MN);const wd=G.ward,wb=[1e9,1e9,-1e9,-1e9];if(wd)for(const p of wd.poly){wb[0]=Math.min(wb[0],p[0]);wb[1]=Math.min(wb[1],p[1]);wb[2]=Math.max(wb[2],p[0]);wb[3]=Math.max(wb[3],p[1]);}
   const rb=G.rivers.map(r=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of r.pts){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);}return[x0-r.w,y0-r.w,x1+r.w,y1+r.w];});
   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++){const x=(i+.5)*MR,y=(j+.5)*MR;let v=0;
     for(const s of G.land)if(inShape(x,y,s)){v=1;break;}
     if(v)for(const s of G.lakes)if(inShape(x,y,s)){v=0;break;}
     if(v)for(let r=0;r<G.rivers.length;r++){const b=rb[r];if(x<b[0]||y<b[1]||x>b[2]||y>b[3])continue;if(polyDist(x,y,G.rivers[r].pts)<G.rivers[r].w/2){v=2;break;}}
     if(v===1)for(const s of G.parks)if(inShape(x,y,s)){v=5;break;}
+    if(wd){if(x<wb[0]||y<wb[1]||x>wb[2]||y>wb[3]||!pip(x,y,wd.poly))v=3;else if(v&&wd.wet&&wd.wet(x,y))v=0;}
     MASK[j*MN+i]=v;}}
 const maskAt=(x,y)=>MASK[clamp(Math.floor(y/MR),0,MN-1)*MN+clamp(Math.floor(x/MR),0,MN-1)];
 const isLand=(x,y)=>(maskAt(x,y)&3)===1, isPark=(x,y)=>maskAt(x,y)===5;
@@ -572,8 +583,8 @@ function genCity(){const T0=performance.now(),C=city,G=scalePlan(C.plan());CITYG
   G.styles.park=G.styles.park||PARKST;
   buildMask(G);PF.mask=performance.now()-T0;
   {const BIG=['twin','condo','hospital','arena','mallblock','garage'],want={core:['twin','condo','hospital','arena'],downtown:['twin','condo','hospital','arena']},pts=[];for(const L of G.landmarks)pts.push([L[1],L[2]]);let n=0;
-    for(let tries=0;tries<4000&&n<28;tries++){const x=rnd(180,W-180),y=rnd(180,W-180);if(maskAt(x,y)!==1)continue;const dk=G.district(x,y),st=G.styles[dk];if(!st)continue;
-      const z=st.zone,wgt=z==='downtown'?1:z==='shops'?.75:.45;if(Math.random()>wgt)continue;if(pts.some(p=>Math.hypot(p[0]-x,p[1]-y)<300))continue;
+    for(let tries=0;tries<4000&&n<(G.bigMax??28);tries++){const x=rnd(180,W-180),y=rnd(180,W-180);if(maskAt(x,y)!==1)continue;const dk=G.district(x,y),st=G.styles[dk];if(!st)continue;
+      const z=st.zone,wgt=z==='downtown'?1:z==='shops'?.75:.45;if(Math.random()>wgt)continue;if(pts.some(p=>Math.hypot(p[0]-x,p[1]-y)<(G.ward?380:300)))continue;
       const k=Math.random()<(z==='downtown'?.66:z==='shops'?.55:.2)?'stkcluster':z==='downtown'?pick(want.core):z==='shops'?pick(['mallblock','hospital','garage','condo','arena']):pick(['mallblock','garage','condo']);
       // big pieces must sit inside a city block: never on top of a street (that used to chop the grid to bits)
       const yaw=G.yawAt?G.yawAt(x,y):0;let sz=0,ok=false;
@@ -686,7 +697,7 @@ function scShape(s,seen){if(!s||seen.has(s))return;seen.add(s);if(Array.isArray(
 function scalePlan(G){const seen=new Set();for(const k of['land','lakes','parks','noroad'])for(const s of G[k])scShape(s,seen);
   for(const r of G.rivers.concat(G.flow||[]))if(!seen.has(r.pts)){seen.add(r.pts);scPts(r.pts);}
   if(G.cemetery)scShape(G.cemetery,seen);for(const L of G.landmarks){L[1]*=SC;L[2]*=SC;}for(const c of G.clusters){c.x*=SC;c.y*=SC;c.r*=SC;c.n=Math.round(c.n*SC*SC);}
-  if(G.scramble)G.scramble=[G.scramble[0]*SC,G.scramble[1]*SC];const d=G.district;if(d)G.district=(x,y)=>d(x/SC,y/SC);return G;}
+  if(G.scramble)G.scramble=[G.scramble[0]*SC,G.scramble[1]*SC];if(G.ward){scPts(G.ward.poly);const w=G.ward.wet;if(w)G.ward.wet=(x,y)=>w(x/SC,y/SC);}if(G.airport&&!seen.has(G.airport))scPts(G.airport);if(G.runways)for(const r of G.runways)scPts(r);const d=G.district;if(d)G.district=(x,y)=>d(x/SC,y/SC);return G;}
 // a scaled copy of the water and land so far, for plans that look at the mask while they are still being drawn
 function planMask(G){const cp=s=>Array.isArray(s)?s.map(p=>[p[0]*SC,p[1]*SC]):s.r!==undefined?{...s,x:s.x*SC,y:s.y*SC,r:s.r*SC,r0:s.r0&&s.r0*SC}:{...s,x:s.x*SC,y:s.y*SC};
   buildMask({land:G.land.map(cp),lakes:G.lakes.map(cp),parks:G.parks.map(cp),rivers:G.rivers.map(r=>({...r,pts:r.pts.map(p=>[p[0]*SC,p[1]*SC])}))});}
@@ -867,7 +878,90 @@ const PLANS={
     G.ground='#dcd8cc';G.outer='#cfd6c4'; return G;},
 };
 
+/* ---------- Chicago ward levels ---------- */
+// The ward fills the map; everything outside its real 2023 boundary is out of bounds (mask value 3), painted as the rest of the city,
+// the lake or the suburbs. Streets are Chicago's grid plus the ward's real big streets; landmarks sit at their real spots.
+const B64U='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function wardBits(str){const R=96,b=new Uint8Array(R*R);for(let k=0;k<str.length;k++){const v=B64U.indexOf(str[k]);for(let q=0;q<6;q++){const i=k*6+q;if(i<R*R)b[i]=(v>>(5-q))&1;}}return b;}
+PLANS.ward=function(id){const WD=WARDS[id],n=WD.n,CG=PLANS.chicago(),G=kit(60+n),ll=geoLL(WD.lat,WD.lon,WD.m),L=(a,b)=>ll(a,b);
+  // ll from Chicago's own plan back to latitude/longitude, to reuse its river and shoreline
+  const cK=111320*Math.cos(41.8885*Math.PI/180),fromChi=(x,y)=>[41.8885-(y-1440)*2.1/110950,-87.632+(x-1440)*2.1/cK],
+    toChi=(lat,lon)=>geoLL(41.8885,-87.632,2.1)(lat,lon),ward=WD.poly.map(([lo,la])=>ll(la,lo));
+  const inPlan=(x,y)=>x>-40&&y>-40&&x<2920&&y<2920;
+  G.land.push([[-80,-80],[2960,-80],[2960,2960],[-80,2960]]);
+  const D=GEO.chicago,unproj=(x,y)=>{const la=WD.lat-(y-1440)*WD.m/110950,lo=WD.lon+(x-1440)*WD.m/(111320*Math.cos(WD.lat*Math.PI/180));return[la,lo];};
+  // inside Chicago's own plan, water is wherever that plan has no land (the harbour by Navy Pier, the lake edge)
+  const wet=(x,y)=>{const[la,lo]=unproj(x,y),q=toChi(la,lo);if(q[0]<0||q[1]<0||q[0]>2880||q[1]>2880)return false;return !D.land.some(P=>pip(q[0],q[1],P));};
+  G.ward={n,poly:ward,bits:wardBits(WD.city),lake:WD.lake,wet:WD.lake?wet:null};
+  for(const r of CG.rivers){const pts=r.pts.map(([x,y])=>{const[la,lo]=fromChi(x,y);return ll(la,lo);});if(pts.some(([x,y])=>inPlan(x,y)))G.rivers.push({pts,w:r.w*2.1/WD.m*.8});}
+  const AX=0,mark=(k,la,lo,yaw=0,o)=>G.landmarks.push([k,...L(la,lo),yaw,o]);
+  const sty=JSON.parse(JSON.stringify(CG.styles));G.styles=sty;
+  const art=(P,w=66,o)=>G.road(P.map(([a,b])=>L(a,b)),w,o);
+  const pk=P=>{const s=P.map(([a,b])=>L(a,b));G.parks.push(s);G.noroad.push(s);return s;};
+  let district=()=>'mid';
+  if(n===42){// The Loop, River North and Streeterville: towers everywhere, Grant and Millennium Park, Navy Pier
+    G.grid({x:1440,y:1440,a:AX,hw:1700,hh:1700,sx:190,sy:220,w:50,w2:66,ev:3,evo:1,phx:40,phy:30});
+    art([[41.8735,-87.6243],[41.9025,-87.6243]],66,{blvd:true});
+    pk([[41.8846,-87.6243],[41.8846,-87.6168],[41.8735,-87.6168],[41.8735,-87.6243]]);
+    for(const l of D.lsd)G.road(l.map(([x,y])=>{const[la,lo]=fromChi(x,y);return ll(la,lo);}),76,{blvd:true,free:true});
+    mark('bean',41.8827,-87.6233);mark('willis',41.8789,-87.6359);mark('cityhall',41.8837,-87.6320);mark('buckingham',41.8758,-87.6189);
+    mark('trumptower',41.8889,-87.6264);mark('ferris',41.8917,-87.6075);
+    district=()=>'core';}
+  else if(n===44){// Lakeview: three-flats, Clark and Broadway shops, Wrigley Field, the rainbow pylons on Halsted, the lakefront park
+    G.grid({x:1440,y:1440,a:AX,hw:1700,hh:1700,sx:200,sy:250,w:50,w2:66,ev:4,evo:2,phx:60,phy:40});
+    art([[41.9326,-87.6445],[41.9411,-87.6489],[41.9468,-87.6538],[41.9545,-87.6585]],66);         // Clark St
+    art([[41.9326,-87.6430],[41.9400,-87.6440],[41.9480,-87.6475],[41.9545,-87.6495]],58);         // Broadway
+    const lsd=[[41.9310,-87.6352],[41.9370,-87.6370],[41.9420,-87.6385],[41.9485,-87.6440],[41.9530,-87.6470]];
+    art(lsd,76,{blvd:true,free:true});
+    pk(lsd.concat([[41.9530,-87.6300],[41.9310,-87.6250]]));
+    mark('wrigley',41.9484,-87.6553);for(const la of[41.9402,41.9418,41.9434,41.9450])mark('pylon',la,-87.6497);
+    district=(x,y)=>{const[la,lo]=unproj(x,y);return lo<-87.6600?'res':'mid';};}
+  else if(n===4){// South Loop, Museum Campus, Soldier Field, McCormick Place, Bronzeville
+    G.grid({x:1440,y:1440,a:AX,hw:1700,hh:1700,sx:220,sy:260,w:50,w2:66,ev:4,evo:1,phx:70,phy:50});
+    const lsd=[[41.8770,-87.6205],[41.8670,-87.6165],[41.8560,-87.6135],[41.8460,-87.6085],[41.8350,-87.6030],[41.8250,-87.5975],[41.8150,-87.5905],[41.7990,-87.5835]];
+    art(lsd,76,{blvd:true,free:true});
+    pk(lsd.concat([[41.7990,-87.5700],[41.8780,-87.6000]]));
+    art([[41.8740,-87.6170],[41.7990,-87.6170]],66,{blvd:true});                                    // King Drive (and Museum Campus road)
+    mark('soldier',41.8623,-87.6150,0,{water:1});mark('fieldmuseum',41.8663,-87.6170);mark('mccormick',41.8515,-87.6155);mark('monument',41.8336,-87.6197);
+    district=(x,y)=>{const[la]=unproj(x,y);return la>41.8600?'core':la>41.8420?'mid':'res';};}
+  else if(n===25){// Pilsen and Little Village: 18th Street and 26th Street shops, murals, the arch, the Mexican art museum
+    G.grid({x:1440,y:1440,a:AX,hw:1700,hh:1700,sx:200,sy:240,w:50,w2:66,ev:4,evo:0,phx:50,phy:70});
+    art([[41.8576,-87.7100],[41.8576,-87.6380]],66);art([[41.8445,-87.7100],[41.8445,-87.6600]],66);   // 18th St, 26th St
+    art([[41.8590,-87.6560],[41.8400,-87.6850]],58);                                                 // Blue Island Ave
+    pk([[41.8578,-87.6788],[41.8578,-87.6742],[41.8545,-87.6742],[41.8545,-87.6788]]);               // Harrison Park
+    mark('lvarch',41.8445,-87.7055);mark('mexart',41.8562,-87.6727);
+    district=(x,y)=>{const[la]=unproj(x,y);return Math.abs(la-41.8576)<.0022||Math.abs(la-41.8445)<.0018?'mid':'res';};}
+  else if(n===41){// Norwood Park and Edison Park bungalows, and O'Hare airport in the west
+    G.grid({x:1440,y:1440,a:AX,hw:1700,hh:1700,sx:200,sy:240,w:50,w2:66,ev:4,evo:1,phx:50,phy:60});
+    art([[41.9700,-87.7770],[41.9900,-87.8220],[42.0140,-87.8650]],66);                                // Northwest Highway
+    art([[41.9690,-87.7800],[41.9720,-87.8400],[41.9760,-87.8820]],76,{blvd:true});                    // Kennedy Expressway
+    const air=[[42.0120,-87.9460],[42.0120,-87.8840],[41.9950,-87.8840],[41.9850,-87.8770],[41.9500,-87.8770],[41.9500,-87.9460]];
+    G.airport=air.map(([a,b])=>L(a,b));G.noroad.push(G.airport);
+    G.runways=[[41.9952,-87.9300,41.9952,-87.8880],[41.9860,-87.9330,41.9860,-87.8900],[41.9680,-87.9330,41.9680,-87.8870],[41.9590,-87.9200,41.9590,-87.8900],[41.9690,-87.9220,41.9960,-87.8960]].map(([a,b,c,d])=>[L(a,b),L(c,d)]);
+    mark('terminal',41.9779,-87.9070);mark('terminal',41.9745,-87.9020,HP);mark('atctower',41.9806,-87.9000);
+    for(const[la,lo,yw]of[[41.9800,-87.9120,0],[41.9805,-87.9050,0],[41.9755,-87.9110,Math.PI],[41.9730,-87.9070,Math.PI],[41.9770,-87.8975,HP],[41.9860,-87.9200,HP],[41.9680,-87.9150,-HP],[41.9952,-87.9100,HP]])
+      mark('plane',la,lo,yw,{fit:1});
+    district=(x,y)=>{if(inShape(x,y,G.airport))return'airport';return'res';};
+    sty.airport={tint:'#bdbab2',zone:'park',dens:.05,fill:[['cone',1]]};}
+  // nothing is built outside the ward: those cells get mask 3 in buildMask
+  G.bigMax={42:28,44:5,4:10,25:4,41:3}[n];G.district=district;G.ground='#d9d3c3';G.outer=WD.lake?'#5fb6df':'#c6cfb0';return G;};
+
 /* ---------- painting a natural city ---------- */
+// outside the ward: the rest of Chicago in a quiet grey street pattern, Lake Michigan, or the suburbs; then a bold ward border
+function paintWardEdge(G){const wd=G.ward,R=96,cs=W/R,WAT='#5fb6df';
+  g.save();g.beginPath();g.rect(-10,-10,W+20,W+20);shapePath(wd.poly);g.clip('evenodd');
+  g.fillStyle='#cdc6b6';g.fillRect(-10,-10,W+20,W+20);
+  g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=10;for(let x=60;x<W;x+=180){g.beginPath();g.moveTo(x,0);g.lineTo(x,W);g.stroke();}for(let y=40;y<W;y+=210){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  // lake or suburbs on top: the 96x96 bitmap drawn smoothed and sharpened, so the shore is a soft curve rather than steps
+  const sm=document.createElement('canvas');sm.width=sm.height=R;const sc=sm.getContext('2d'),im=sc.createImageData(R,R),hx=parseInt((wd.lake?WAT:'#c6cfb0').slice(1),16),col={r:(hx>>16)/255,g:(hx>>8&255)/255,b:(hx&255)/255};
+  for(let q=0;q<R*R;q++){im.data[q*4]=col.r*255;im.data[q*4+1]=col.g*255;im.data[q*4+2]=col.b*255;im.data[q*4+3]=wd.bits[q]?0:255;}sc.putImageData(im,0,0);
+  const big=document.createElement('canvas');big.width=big.height=384;const bc=big.getContext('2d');bc.imageSmoothingEnabled=true;bc.drawImage(sm,0,0,384,384);
+  const bd=bc.getImageData(0,0,384,384);for(let q=3;q<bd.data.length;q+=4)bd.data[q]=bd.data[q]>110?255:0;bc.putImageData(bd,0,0);
+  g.imageSmoothingEnabled=true;g.drawImage(big,0,0,W,W);
+  g.fillStyle='rgba(40,46,80,.28)';g.fillRect(-10,-10,W+20,W+20);g.restore();
+  g.beginPath();shapePath(wd.poly);g.lineJoin='round';g.strokeStyle='#1d2450';g.lineWidth=16;g.stroke();
+  g.setLineDash([26,18]);g.strokeStyle='#ffd23f';g.lineWidth=7;g.stroke();g.setLineDash([]);}
+
 function shapePath(s){if(s.r!==undefined){g.moveTo(s.x+s.r,s.y);g.arc(s.x,s.y,s.r,0,TAU);if(s.r0){g.moveTo(s.x+s.r0,s.y);g.arc(s.x,s.y,s.r0,TAU,0,true);}return;}
   g.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)g.lineTo(s[i][0],s[i][1]);g.closePath();}
 function polyStroke(P,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)g.lineTo(P[i][0],P[i][1]);g.stroke();}
@@ -883,8 +977,12 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
   for(const s of G.lakes){g.beginPath();shapePath(s);g.strokeStyle='#d6c9a5';g.lineWidth=12;g.stroke();g.fillStyle=WAT;g.fill();}
   for(const r of G.rivers){polyStroke(r.pts,'#d6c9a5',r.w+12);}
   for(const r of G.rivers){polyStroke(r.pts,WAT,r.w);}
+  if(G.airport){g.fillStyle='#b9b6ae';g.beginPath();shapePath(G.airport);g.fill();
+    for(const[a,b]of G.runways){polyStroke([a,b],'#5d6066',64);polyStroke([a,b],'#ffffff',3);}
+    g.setLineDash([]);}
   g.restore();
-  g.beginPath();for(const s of G.land)shapePath(s);g.strokeStyle='#d8cba5';g.lineWidth=8;g.stroke();
+  if(!G.ward){g.beginPath();for(const s of G.land)shapePath(s);g.strokeStyle='#d8cba5';g.lineWidth=8;g.stroke();}
+  if(G.ward)paintWardEdge(G);
   for(const L of G.lm){if(L.water)continue;const t=T[L.k];g.save();g.translate(L.x,L.y);g.rotate(-L.yaw);rounded(-t.w/2-14,-t.d/2-14,t.w+28,t.d+28,10,'#ddd6c8');g.restore();}
 }
 
@@ -1518,6 +1616,45 @@ const GLS_PAL=[['#5f9fd0','#cfd8dc'],['#4d8f93','#e0e0e0'],['#7d8fb3','#eceff1']
 const STP_PAL=[['#d8cbb0','#4b5a66'],['#c9a27e','#3e4a52'],['#bcc6cc','#2f3d47'],['#e6d2c3','#5a4a42']];
 const BOOK_PAL=['#c62828','#1565c0','#2e7d32','#f9a825','#6a1b9a','#ef6c00','#00838f','#ad1457','#4e342e'];
 const CTN_PAL=['#c0392b','#2471a3','#d68910','#1e8449','#7d3c98','#566573'];
+/* ---------- Chicago ward landmarks ---------- */
+Object.assign(BUILD,{
+  wrigley(p){const brick='#7b3328',ivy='#3f7a2e';p.box(250,1.4,230,'#cfcac0');
+    p.box(206,2,190,'#4caf50',0,1.4,0);for(let x=-90;x<=90;x+=30)p.box(15,.4,190,'#5cbf60',x,3.4,0);
+    p.box(70,.6,70,'#c99a63',0,3.6,40,Math.PI/4);p.box(46,.8,46,'#4caf50',0,3.9,40,Math.PI/4);
+    // grandstand wraps home plate (south) and both foul lines; ivy wall round the outfield (north)
+    for(let i=0;i<14;i++){const a=Math.PI*(.05+i/13*.9),x=Math.cos(a)*112,z=Math.sin(a)*100;
+      p.box(30,44,24,brick,x,0,z,-a+HP);p.box(30,10,26,'#22533a',x*.9,30,z*.9,-a+HP);p.box(31,4,25,'#f1ede4',x,44,z,-a+HP);}
+    for(let i=0;i<12;i++){const a=-Math.PI*(.04+i/11*.92),x=Math.cos(a)*104,z=Math.sin(a)*92;p.box(26,18,6,ivy,x,0,z,-a+HP);}
+    p.box(54,34,8,'#1f5a32',0,18,-100);p.box(50,10,8.6,'#f1ede4',0,40,-100);                         // centre field scoreboard
+    for(const x of[-10,10])p.cyl(1.6,1.6,40,6,'#5a5a5a',x,0,118);p.box(52,16,4,'#c8102e',0,40,118);p.box(44,5,4.4,'#ffffff',0,45,118);  // the red marquee
+    for(const[x,z]of[[-112,-60],[112,-60],[-112,70],[112,70]]){p.cyl(2,2.6,80,8,'#90a4ae',x,0,z);p.box(22,10,4,'#fff59d',x,80,z,Math.atan2(x,z));}},
+  soldier(p){const R=118,seg=26;p.box(270,1.4,220,'#d9d6cf');
+    for(let i=0;i<seg;i++){const a=i/seg*TAU,x=Math.cos(a)*R,z=Math.sin(a)*R*.78;p.box(30,50,16,'#cfd3d8',x,0,z,-a+HP);p.box(30,12,24,i%2?'#e85d2a':'#1d2b4f',x*.84,24,z*.84,-a+HP);}
+    p.box(160,2,96,'#4caf50',0,1.4);p.box(160,.6,1.6,'#ffffff',0,3.6,-46);p.box(160,.6,1.6,'#ffffff',0,3.6,46);p.box(1.6,.6,96,'#ffffff',0,3.6);
+    for(const sgn of[-1,1]){p.box(14,62,130,'#ece6d6',sgn*128,0,0);for(let z=-56;z<=56;z+=14)p.cyl(4,4.6,58,10,'#f4efe2',sgn*137,0,z);p.box(18,8,136,'#e2dbc8',sgn*134,58,0);}},
+  lvarch(p){const st='#ead9b8',tr='#b5532c';for(const x of[-48,48]){p.box(20,50,20,st,x,0,0);p.box(24,6,24,'#d9c39c',x,50,0);}
+    p.box(116,16,16,st,0,50,0);p.box(112,7,16.6,'#f2e6c8',0,53,0);p.box(36,7,17,'#1f8a4c',-38,53,0);p.box(36,7,17,'#c8243a',38,53,0);
+    p.add(new THREE.CylinderGeometry(.01,1,1,4).scale(70,14,14),tr,0,73,0,0,Math.PI/4);p.box(120,3,20,tr,0,66,0);
+    p.cyl(7,7,2,16,'#ffffff',0,58,8.5);p.cyl(5.6,5.6,2.4,16,'#1d2450',0,58,8.6);},
+  mexart(p){const w='#e8875a';p.box(130,4,96,'#cfc8b8');p.box(122,44,88,w,0,4,0);p.box(126,4,92,'#c2633a',0,48,0);
+    const cs=['#ffd23f','#1fa37a','#e23d6b','#3a86ff','#ff8c42'];for(let i=0;i<5;i++){p.box(22,30,1,cs[i],-48+i*24,10,44.4);p.box(1,30,16,cs[(i+2)%5],61.4,10,-32+i*16);}
+    p.box(30,22,1.4,'#3b2a22',0,4,44.8);},
+  mural(p){const cs=['#ffd23f','#1fa37a','#e23d6b','#3a86ff','#ff8c42','#8338ec'];p.box(44,24,8,'#d8cdb6');for(let i=0;i<6;i++){p.box(7,18,1,cs[i],-18.5+i*7.4,3,4.1);p.box(7,18,1,cs[5-i],-18.5+i*7.4,3,-4.1);}},
+  pylon(p){const cs=['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#8e24aa'];p.cyl(6,6.5,4,12,'#9e9e9e');for(let i=0;i<6;i++)p.cyl(4.6,4.6,6,12,cs[i],0,4+i*6);p.cyl(5.4,4.6,4,12,'#cfd8dc',0,40);},
+  terminal(p){p.box(300,2,120,'#b9b6ae');p.box(286,30,70,'#d6dde4',0,2,-10);p.box(286,10,71,'#3d7fb8',0,14,-10);
+    for(let x=-120;x<=120;x+=40)p.add(new THREE.CylinderGeometry(36,36,40,16,1,false,0,Math.PI).scale(1,1,.5),'#eef2f5',x,32,-10,0,0,HP);
+    for(let x=-110;x<=110;x+=55){p.box(8,7,34,'#cfd8dc',x,10,42);p.box(14,12,8,'#cfd8dc',x,6,58);}},
+  atctower(p){p.box(56,2,56,'#c9c5bd');p.cyl(9,12,170,12,'#e7e3da',0,2);p.cyl(26,14,18,12,'#d4d0c6',0,172);p.cyl(25,26,22,12,'#2f6f9e',0,190);p.cyl(27,25,6,12,'#e7e3da',0,212);p.cyl(1.4,1.4,26,6,'#d0d0d0',0,218);p.ball(2.4,'#ff3b30',0,245,0,1);},
+  plane(p){const W='#f4f6f8',B='#1f4e9c';p.add(new THREE.CylinderGeometry(8,8,96,12),W,0,16,0,HP,0,0);p.ball(8,W,0,16,48,1,1,1,1.6);
+    p.add(new THREE.ConeGeometry(8,22,12),W,0,18,-58,-HP,0,0);p.box(4,1,30,'#22303e',0,22,42);
+    p.add(new THREE.BoxGeometry(120,2.4,20),W,0,12,4,0,0,0);p.add(new THREE.BoxGeometry(40,2,10),W,0,18,-50);p.box(2.4,22,16,B,0,18,-56);
+    for(const x of[-26,26])p.add(new THREE.CylinderGeometry(4.6,4.6,16,10),'#c9ced4',x,7,10,HP,0,0);
+    for(const x of[-4,4])p.cyl(1.4,1.4,8,6,'#333',x,0,-6);p.cyl(1.4,1.4,8,6,'#333',0,0,34);},
+  trumptower(p){const g1='#9fb4c4',m='#c8d3dc';p.box(100,3,100,'#c9c5bd');p.box(92,190,74,g1,0,3);p.box(86,110,66,g1,0,193);p.box(74,80,56,g1,0,303);p.box(60,60,44,g1,0,383);
+    for(const y of[193,303,383,443])p.box(94-(y-193)/8,3,76-(y-193)/10,m,0,y);p.cyl(2.4,1.2,74,8,'#e8e8e8',0,446);
+    for(let y=14;y<186;y+=16)p.box(93,1,75,'#7d93a6',0,3+y);},
+});
+BUILD.fieldmuseum=(p,v)=>BUILD.lincoln(p,0);BUILD.mccormick=(p,v)=>BUILD.arena(p,1);
 const STK={R_rowhouse:{c:2,f:['rhb','rhf','rht'],h:11,n:[5,8],pal:8},R_brownstone:{c:2,f:['bsb','bsf','bst'],h:11,n:[6,9],pal:3},R_terrace:{c:2,f:['teb','tef','tet'],h:11,n:[6,10],pal:3},
   R_dcrow:{c:2,f:['dcb','dcf','dct'],h:10,n:[5,8],pal:6},R_tenement:{c:2,f:['tnb','tnf','tnt'],h:11,n:[8,12],pal:3},R_pencil:{c:2,f:['pcb','pcf','pct'],h:10,n:[9,14],pal:4},S_office:{f:['flrbase','flr','flrtop'],h:14,n:[6,15],pal:6},S_apt:{f:['aptb','apt','aptt'],h:12,n:[7,16],pal:5},S_slab:{f:['slabb','slab','slabt'],h:14,n:[4,10],pal:4},
   S_glass:{f:['glsb','gls','glst'],h:16,n:[7,17],pal:4},S_step:{f:['stp1','stp2','stp3'],h:14,n:[9,16],pal:4,step:1},S_books:{f:['book'],h:10,n:[7,15],pal:9,jit:1},S_box:{c:1,f:['ctn'],h:26,n:[2,5],pal:6,jit:2}};
@@ -3234,15 +3371,17 @@ function holeMeshes(h){sharedMouthMats();
   const well=new THREE.Mesh(wellGeo,wellMat);
   const floor=new THREE.Mesh(floorGeo,floorMat);
   const tongue=new THREE.Mesh(tongueGeo,TONGUE_MAT);
-  const lipMat=skinLipMat(h.skin,h.color),lipInMat=glossy(shade(h.color,-.45),.5,.2);
+  const lk=h.look,lipCol=lk&&'#'+new THREE.Color(lk.skin).lerp(new THREE.Color('#b8505e'),.38).getHexString();
+  const lipMat=lk?glossy(lipCol,.34,.35):skinLipMat(h.skin,h.color),lipInMat=glossy(shade(lk?lipCol:h.color,-.45),.5,.2);
   const lips=new THREE.Mesh(lipsGeo,lipMat);lips.castShadow=true;
   const lipIn=new THREE.Mesh(lipInGeo,lipInMat);
   const teeth=new THREE.Mesh(teethGeo,TEETH_MAT);
   const glow=new THREE.Mesh(glowGeo,glowMatFor((SKINS[h.skin]&&SKINS[h.skin].glow)||h.color));glow.renderOrder=1;
-  const eyes=new THREE.Group(),lidMat=glossy(shade(h.color,-.08),.35,.35),browMat=glossy(shade(h.color,-.55),.45,.2),irisMat=glossy('#2a2238',.2,.6),E=[];
+  const eyes=new THREE.Group(),lidMat=glossy(lk?lk.skin:shade(h.color,-.08),.35,.35),browMat=glossy(lk?(lk.hair||lk.beard||shade(lk.skin,-.5)):shade(h.color,-.55),.45,.2),irisMat=glossy(lk?'#3a2a1e':'#2a2238',.2,.6),E=[];
   for(const side of[-1,1]){const e={side,w:new THREE.Mesh(eyeGeo,EYE_MAT),i:new THREE.Mesh(irisGeo,irisMat),p:new THREE.Mesh(pupilGeo,PUPIL_MAT),g:new THREE.Mesh(pupilGeo,GLINT_MAT),
       l:new THREE.Mesh(lidGeo,lidMat),b:new THREE.Mesh(browGeo,browMat)};
     e.w.castShadow=true;eyes.add(e.w,e.i,e.p,e.g,e.l,e.b);E.push(e);}
+  const face=lk?aldermanFace(lk):null;if(face)eyes.add(face.g);
   const parts=[mask,well,floor,tongue,lips,lipIn,teeth,glow,eyes];
   let halo=null;if(!h.bot){halo=new THREE.Mesh(haloGeo,new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.5,depthWrite:false}));parts.push(halo);}
   for(const m of parts){m.frustumCulled=false;m.traverse(c=>c.frustumCulled=false);scene.add(m);}
@@ -3251,8 +3390,28 @@ function holeMeshes(h){sharedMouthMats();
   el.querySelector('.bar i').style.background=h.color;$('labels').appendChild(el);
   h.chomp=0;h.blink=rnd(1,4);h.mvx=0;h.mvy=0;
   h.m={mask,well,floor,tongue,lips,lipIn,teeth,glow,eyes,E,halo,parts,el,lv:el.querySelector('.lv'),nm:el.querySelector('.nm'),fill:el.querySelector('.bar i'),nx:el.querySelector('.nx'),
-    own:[wellMat,lipMat,lipInMat,glow.material,lidMat,browMat,irisMat,halo&&halo.material]};
+    own:[wellMat,lipMat,lipInMat,glow.material,lidMat,browMat,irisMat,halo&&halo.material].concat(face?face.mats:[])};
 }
+// Ward levels: the player's mouth becomes a cartoon of that ward's alder. Everything is in units of the hole's radius,
+// in the eyes group (eyes sit on the north rim). A head sits behind the eyes; hair, ears, glasses and beard by the alder's look.
+function aldermanFace(lk){const g=new THREE.Group(),mats=[],M=(c,r=.42,e=.3)=>{const m=glossy(c,r,e);mats.push(m);return m;},
+    add=(geo,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;g.add(o);return o;};
+  const skin=M(lk.skin,lk.style==='bald'?.22:.45,lk.style==='bald'?.55:.3),sph=new THREE.SphereGeometry(1,28,16);
+  add(sph,skin,0,.02,-1.26,1.06,.58,.56);                                       // head behind the eyes
+  for(const sd of[-1,1])add(sph,skin,sd*1.06,.2,-1.02,.11,.2,.17);              // ears
+  if(lk.hair){const hm=M(lk.hair,.6,.15);
+    if(lk.style==='short'||lk.style==='messy'){add(sph,hm,0,.22,-1.42,1.1,.5,.48);
+      if(lk.style==='messy')for(let i=0;i<9;i++){const a=(i/8-.5)*2.4;add(sph,hm,Math.sin(a)*.78,.5+.08*Math.cos(i*2.1),-1.16-Math.cos(a)*.26,.24,.2,.24);}}
+    if(lk.style==='balding'){for(const sd of[-1,1])add(sph,hm,sd*.9,.18,-1.3,.26,.26,.42);add(sph,hm,0,.12,-1.68,.8,.24,.2);}}
+  if(lk.glasses){const gm=M(lk.glasses,.3,.5),ring=new THREE.TorusGeometry(.27,.035,8,28);
+    for(const sd of[-1,1]){const o=add(ring,gm,sd*.33,.48,-.78);o.rotation.x=-.75;}
+    add(new THREE.BoxGeometry(.2,.04,.04),gm,0,.5,-.77);for(const sd of[-1,1])add(new THREE.BoxGeometry(.04,.04,.5),gm,sd*.6,.46,-1.0);}
+  // beard: fuzzy clumps round the jaw (the south side of the mouth), fullest at the chin, thin up by the ears
+  if(lk.beard){const bm=M(lk.beard,.85,.05),cl=new THREE.IcosahedronGeometry(1,1),n=lk.stubble?40:26;
+    for(let i=0;i<n;i++){const a=-Math.PI*.14+i/(n-1)*Math.PI*1.28,ch=Math.max(0,Math.sin(a)),r=(lk.stubble?.06:.13)*(1+ch*(lk.stubble?.5:.9));
+      add(cl,bm,Math.cos(a)*(1.1+ch*.12),.03+r*.4,Math.sin(a)*(1.1+ch*.12),r,r*.8,r);}}
+  if(lk.stache){const sm=M(lk.stache,.7,.1),st=new THREE.TorusGeometry(.98,.11,8,16,Math.PI*.32);st.rotateZ(Math.PI*1.34);st.rotateX(Math.PI/2);add(st,sm,0,.1,0);}
+  return{g,mats};}
 function disposeHole(h){if(!h.m)return;for(const m of h.m.parts)scene.remove(m);for(const mt of h.m.own)if(mt)mt.dispose();h.m.el.remove();h.m=null;}
 function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
   for(const p of m.parts)p.visible=vis;
@@ -3351,7 +3510,7 @@ function inputDir(){
 let pend={pts:0,t:0},tilting=new Set();
 let unlocked=new Set(),popups=[],toastT=0,msgT=0,boardT=0,shake=0;
 const cam={x:W/2,y:W/2,D:1200};
-function clearBanners(){$('msg').classList.remove('flyover');msgT=0;toastT=0;$('msg').style.display='none';$('toast').classList.remove('show');}
+function clearBanners(){$('msg').classList.remove('flyover');$('wardCard').classList.add('hidden');msgT=0;toastT=0;$('msg').style.display='none';$('toast').classList.remove('show');}
 
 /* ---------- streets as real geometry: crisp curbs, sidewalks and paint at any zoom ---------- */
 let roadMesh=null;
@@ -3544,7 +3703,7 @@ function newGame(){
   if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;roundNews=[];
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
-  player.human=true;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
+  player.human=true;player.look=city.ward?city.ward.look:null;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
   if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;h.skin=SKINS[r.skin]?r.skin:'classic';h.trail=TRAILS[r.trail]?r.trail:'none';if(!own){h.net=true;h.buf=[];}holes.push(h);}}
   else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
   for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
@@ -3592,6 +3751,8 @@ function introStart(){
     introRoute.unshift(pending.shift());
   }
   introT=INTRO;
+  const wc=$('wardCard'),w=city.ward;wc.classList.toggle('hidden',!w);
+  if(w){drawAlder($('wardFace'),w);$('wardTitle').textContent='the '+ordinal(w.n)+' Ward Alderperson,';$('wardName').textContent=w.alder;$('wardArea').textContent=w.area+' · gobble up your ward!';}
   $('msg').classList.add('flyover');
   introMessage();
 }
@@ -3633,7 +3794,7 @@ function introStep(dt,elapsed){
   for(const h of holes)if(h.net&&h.buf.length)netHole(h,dt);
   if(MP.on)mpTick(dt);
   if(introT>0)introMessage();
-  else{
+  else{$('wardCard').classList.add('hidden');
     cam.D=targetD(player.rTo);
     [cam.x,cam.y]=gameplayCameraTarget(cam.D);
     showMsg('GO!',.8);updateHud();
@@ -3655,9 +3816,9 @@ function endGame(){
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   // single player: winning a city unlocks the next one
   let unl=null;const nb=$('nextCity');nb.classList.add('hidden');
-  if(!MP.on&&pos===1){unl=beatCity(cityId);const nx=CITY_ORDER[CITY_ORDER.indexOf(cityId)+1];
+  if(!MP.on&&pos===1){unl=beatCity(cityId);const O=ORD(cityId),nx=O[O.indexOf(cityId)+1];
     if(unl)$('overSub').textContent=CITIES[unl].name+' is unlocked!';
-    if(nx){nb.textContent='NEXT CITY: '+CITIES[nx].name.toUpperCase();nb.dataset.v=nx;nb.classList.remove('hidden');}}
+    if(nx){nb.textContent=(O===WARD_ORDER?'NEXT: ':'NEXT CITY: ')+CITIES[nx].name.toUpperCase();nb.dataset.v=nx;nb.classList.remove('hidden');}}
   else if(!MP.on&&!beaten.has(cityId))$('overSub').textContent+=' · Finish 1st to unlock the next city';
   const rw=rewardsEnd(pos,rk),st=rw.stars?'<div class="rwstars">'+[1,2,3].map(i=>i<=rw.stars?'★':'☆').join('')+'</div>':'';
   $('rewardsBox').innerHTML=st+'<div class="rwcoins"><span class="coin"></span>+'+rw.earn+' coins <small>(you have '+SAVE.coins+')</small></div>'+roundNews.map(n=>'<div class="rwnews">'+esc(n)+'</div>').join('');
@@ -4040,7 +4201,9 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if
     if(h.lvT<1){h.lvT=Math.min(1,h.lvT+dt/.45);h.r=h.rFrom+(h.rTo-h.rFrom)*backOut(h.lvT);}
     h.chomp=Math.max(0,h.chomp-dt*4);h.blink-=dt;if(h.blink<0)h.blink=rnd(2,5);
     const sp=(100+(player||h).r*1.6)*(h.starT>0?1.3:1);   // everyone moves at a speed set by YOUR size: you speed up as you grow, chases stay fair
-    h.x=clamp(h.x+dx*sp*dt,h.r*.5,W-h.r*.5);h.y=clamp(h.y+dy*sp*dt,h.r*.5,W-h.r*.5);
+    const nx=clamp(h.x+dx*sp*dt,h.r*.5,W-h.r*.5),ny=clamp(h.y+dy*sp*dt,h.r*.5,W-h.r*.5);
+    // ward levels: the hole's centre stays inside the ward (slide along the border)
+    if(!CITYGEO||!CITYGEO.ward||maskAt(nx,ny)!==3){h.x=nx;h.y=ny;}else if(maskAt(nx,h.y)!==3)h.x=nx;else if(maskAt(h.x,ny)!==3)h.y=ny;else if(h.bot)h.think=0;
   }
   stepPhysics(dt);
   if(pend.pts){pend.t-=dt;if(pend.t<=0){addPopup(player.x,player.y,'+'+pend.pts);pend.pts=0;}}
@@ -4382,25 +4545,55 @@ const setHC=c=>{$('menu').style.setProperty('--hc',c);const i=Math.max(0,COLORS.
 const FUN_NAMES=['Chompy','Munchy','Gulpy','Nom Nom','Biggie','Slurpy','Crumbs','Snacky','Zoomer','Gobbles','Burpy','Tummy','Chewy','Mega Mouth','Hungry Hank','Dizzy'];
 $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.length)];$('name').value=n.length<9&&Math.random()<.4?n+' '+(2+Math.floor(Math.random()*98)):n;};
 optGroup('modes',v=>mode=v);
+// ---------- ward tiles and the alder portrait (a cartoon in the game's style: their mouth is the hole) ----------
+function drawAlder(cv,w){const c=cv.getContext('2d'),S=cv.width,k=S/240,lk=w.look;c.save();c.scale(k,k);c.clearRect(0,0,240,240);
+  const E=(x,y,rx,ry,col,rot=0)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,rot,0,TAU);c.fill();};
+  c.fillStyle='#ffd23f';c.fillRect(0,0,240,240);c.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<12;i++){c.beginPath();c.moveTo(120,150);c.arc(120,150,260,i*TAU/12,i*TAU/12+TAU/24);c.fill();}
+  // suit, shirt, tie, ward pin
+  c.fillStyle=lk.suit;c.beginPath();c.moveTo(18,240);c.quadraticCurveTo(30,178,120,172);c.quadraticCurveTo(210,178,222,240);c.fill();
+  c.fillStyle='#ffffff';c.beginPath();c.moveTo(96,176);c.lineTo(120,216);c.lineTo(144,176);c.fill();
+  if(lk.tie){c.fillStyle=lk.tie;c.beginPath();c.moveTo(114,184);c.lineTo(126,184);c.lineTo(131,226);c.lineTo(120,240);c.lineTo(109,226);c.fill();}
+  E(176,206,14,14,'#ffffff');E(176,206,11,11,'#c8102e');c.fillStyle='#fff';c.font='bold 12px "Lilita One",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(w.n,176,207);
+  // ears, head
+  E(56,112,12,18,shade(lk.skin,-.06));E(184,112,12,18,shade(lk.skin,-.06));E(120,104,64,76,lk.skin);
+  // hair
+  if(lk.hair){c.fillStyle=lk.hair;
+    if(lk.style==='short'||lk.style==='messy'){c.beginPath();c.ellipse(120,62,64,40,0,Math.PI,TAU);c.quadraticCurveTo(178,50,120,46);c.quadraticCurveTo(62,50,56,74);c.fill();
+      if(lk.style==='messy')for(let i=0;i<9;i++)E(64+i*14,40+Math.sin(i*1.7)*5,13,11,lk.hair);}
+    if(lk.style==='balding'){E(60,96,10,26,lk.hair);E(180,96,10,26,lk.hair);}}
+  if(lk.style==='bald'){c.fillStyle='rgba(255,255,255,.28)';c.beginPath();c.ellipse(100,52,20,9,-.4,0,TAU);c.fill();}
+  // eyes and brows
+  for(const sd of[-1,1]){E(120+sd*24,96,13,12,'#ffffff');E(120+sd*24,98,6,6,'#3a2a1e');E(118+sd*24,95,2,2,'#fff');
+    c.strokeStyle=lk.hair||lk.beard||shade(lk.skin,-.5);c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(108+sd*24-sd*2,80+sd*0);c.lineTo(132+sd*24-sd*2,78-sd*2);c.stroke();}
+  if(lk.glasses){c.strokeStyle=lk.glasses;c.lineWidth=4;for(const sd of[-1,1]){c.beginPath();c.roundRect(120+sd*24-17,84,34,26,8);c.stroke();}c.beginPath();c.moveTo(113,94);c.lineTo(127,94);c.stroke();}
+  // beard, then the big gobbling mouth
+  if(lk.beard){c.fillStyle=lk.beard;c.globalAlpha=lk.stubble?.45:1;c.beginPath();c.moveTo(58,108);c.quadraticCurveTo(60,190,120,190);c.quadraticCurveTo(180,190,182,108);c.quadraticCurveTo(170,150,120,150);c.quadraticCurveTo(70,150,58,108);c.fill();c.globalAlpha=1;}
+  E(120,142,34,26,'#b8505e');E(120,143,28,20,'#2a0a14');E(120,152,16,8,'#d4486f');c.fillStyle='#fff';c.fillRect(102,124,36,6);
+  if(lk.stache)E(120,118,22,6,lk.stache);
+  c.restore();}
+{const box=$('wardMaps');for(const id of WARD_ORDER){const w=WARDS[id],b=document.createElement('button');b.className='opt mapc ward';b.dataset.v=id;
+  const cv=document.createElement('canvas');cv.width=cv.height=240;drawAlder(cv,w);b.appendChild(cv);
+  const sp=document.createElement('span');sp.innerHTML=esc(ordinal(w.n))+' Ward<small>'+esc(w.alder)+'</small>';b.appendChild(sp);box.appendChild(b);}}
 function pickCity(v){if(cityId===v)return;cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}newTown();}
 // show every city, grey out the ones not won yet, and keep the pick on an open city
 const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#ffd23f" stroke="#1d2450" stroke-width="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#1d2450" stroke-width="2.4"/></svg>';
 const shortName=id=>id==='dc'?'DC':CITIES[id].name;
-function refreshMaps(){const fr=menuFriends;let firstOpen=null,lastOpen='town';
-  $('maps').querySelectorAll('.mapc').forEach(b=>{const v=b.dataset.v,open=cityOpen(v,fr),i=CITY_ORDER.indexOf(v);
+function refreshMaps(){const fr=menuFriends;let firstOpen=null,lastOpen='town';const wardOn=!!(CITIES[cityId]&&CITIES[cityId].ward);
+  $('step3').querySelectorAll('.mapc').forEach(b=>{const v=b.dataset.v,open=cityOpen(v,fr),O=ORD(v),i=O.indexOf(v);
     b.classList.toggle('locked',!open);b.classList.toggle('won',beaten.has(v));b.setAttribute('aria-disabled',open?'false':'true');
     let lk=b.querySelector('.lk');if(!open){if(!lk){lk=document.createElement('i');lk.className='lk';b.appendChild(lk);}
-      lk.innerHTML=LOCK_SVG+'<em>'+(fr?'Win it solo first':'Win '+shortName(CITY_ORDER[i-1])+' first')+'</em>';}else if(lk)lk.remove();
+      lk.innerHTML=LOCK_SVG+'<em>'+(fr?'Win it solo first':'Win '+shortName(O[i-1])+' first')+'</em>';}else if(lk)lk.remove();
     let st=b.querySelector('.st');const n=SAVE.stars[v]||0;if(n&&!fr){if(!st){st=document.createElement('i');st.className='st';b.appendChild(st);}st.textContent='★'.repeat(n)+'☆'.repeat(3-n);}else if(st)st.remove();
     if(open){if(!firstOpen)firstOpen=v;lastOpen=v;}});
   if(!cityOpen(cityId,fr))pickCity(lastOpen);
-  $('maps').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));
-  const n=CITY_ORDER.filter(c=>beaten.has(c)).length;
+  $('step3').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));
+  const n=CITY_ORDER.filter(c=>beaten.has(c)).length,nw=WARD_ORDER.filter(c=>beaten.has(c)).length;
+  $('wardHint').textContent=fr?'Wards you have won by yourself are open here.':'Finish 1st to win the next ward · '+nw+' of '+WARD_ORDER.length+' won';
   $('unlHint').textContent=fr?'Cities you have won by yourself are open here.':n>=CITY_ORDER.length?'You beat every city! Pick any one.':'Finish 1st to unlock the next city · '+n+' of '+CITY_ORDER.length+' won';}
-$('maps').querySelectorAll('.mapc').forEach(b=>b.onclick=()=>{if(!b.classList.contains('locked')){pickCity(b.dataset.v);refreshMaps();return;}
-  const i=CITY_ORDER.indexOf(b.dataset.v);b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
-  $('unlHint').textContent=menuFriends?'Win '+CITIES[b.dataset.v].name+' in single player to play it with friends.':'Finish 1st in '+CITIES[CITY_ORDER[i-1]].name+' to unlock '+CITIES[b.dataset.v].name+'.';});
-$('maps').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));function updLen(){const sc=winBy==='score';$('goals').style.display=sc?'':'none';$('lens').style.display=sc?'none':'';$('lensLbl').textContent=sc?'Race to level':'Round length';
+$('step3').querySelectorAll('.mapc').forEach(b=>b.onclick=()=>{if(!b.classList.contains('locked')){pickCity(b.dataset.v);refreshMaps();return;}
+  const O=ORD(b.dataset.v),i=O.indexOf(b.dataset.v);b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+  $(O===WARD_ORDER?'wardHint':'unlHint').textContent=menuFriends?'Win '+CITIES[b.dataset.v].name+' in single player to play it with friends.':'Finish 1st in '+CITIES[O[i-1]].name+' to unlock '+CITIES[b.dataset.v].name+'.';});
+$('step3').querySelectorAll('.opt').forEach(b=>b.classList.toggle('on',b.dataset.v===cityId));function updLen(){const sc=winBy==='score';$('goals').style.display=sc?'':'none';$('lens').style.display=sc?'none':'';$('lensLbl').textContent=sc?'Race to level':'Round length';
   if(sc){const L=+$('goalR').value;goal=lvPts(L);$('lenV').textContent='Lv '+L+' · '+goal.toLocaleString()+' pts';}else{const m=+$('lenR').value;roundLen=timeLen=m*60;$('lenV').textContent=m+' min';}
   try{localStorage.setItem('gobbleLen',$('lenR').value);localStorage.setItem('gobbleGoal',$('goalR').value);}catch(e){}}
 try{const a=localStorage.getItem('gobbleLen'),b=localStorage.getItem('gobbleGoal');if(a)$('lenR').value=a;if(b)$('goalR').value=b;}catch(e){}

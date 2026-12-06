@@ -56,7 +56,7 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('scores') WHERE name='secs'").g
 // one coin wallet shared by every game (empty until the player's first sync after this was added)
 if (!db.prepare("SELECT 1 FROM pragma_table_info('players') WHERE name='wallet'").get()) db.exec('ALTER TABLE players ADD COLUMN wallet INTEGER');
 
-const CITIES = ['town', 'chicago', 'newyork', 'dc', 'london', 'tokyo'];
+const CITIES = ['town', 'chicago', 'newyork', 'dc', 'london', 'tokyo', 'w42', 'w44', 'w4', 'w25', 'w41'];
 const now = () => Date.now();
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const newToken = () => crypto.randomBytes(24).toString('base64url');

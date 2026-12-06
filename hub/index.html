@@ -36,17 +36,18 @@ a.card:active{transform:translateY(5px);box-shadow:0 1px 0 #1d2450}
 .feat img{width:92px;height:92px;border-radius:20px;border:3px solid #1d2450;flex:none}
 .feat b{display:block;font-family:"Lilita One",sans-serif;font-weight:400;font-size:27px;line-height:1}
 .feat small{display:block;font-weight:800;font-size:13px;color:#4a5170;margin-top:4px}
-.play{display:block;text-align:center;text-decoration:none;font-family:"Lilita One",sans-serif;font-size:34px;letter-spacing:1px;color:#fff;
-  background:linear-gradient(#3fe08a,#16b45f);border:4px solid #1d2450;border-radius:22px;box-shadow:0 6px 0 #0d6b3a,0 6px 0 4px #1d2450;padding:10px;
-  -webkit-text-stroke:2px #1d2450;paint-order:stroke fill;animation:pulse 1.6s ease-in-out infinite}
-.play:active{transform:translateY(5px);box-shadow:0 1px 0 #0d6b3a,0 1px 0 4px #1d2450;animation:none}
-.play:focus-visible,.card:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+.feat>div{flex:1}
+.feat .go{flex:none;width:52px;height:52px;border-radius:50%;background:linear-gradient(180deg,#5ff0a0,#12a35a);border:3px solid #1d2450;box-shadow:0 4px 0 #1d2450;display:grid;place-items:center;animation:tap 1.8s ease-in-out infinite}
+.feat .go svg{width:22px;height:22px;margin-left:4px}
+a.card+a.card .go{animation-delay:.9s}
+@keyframes tap{50%{transform:scale(1.1)}}
+.card:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .soon{padding:14px;text-align:center;font-weight:900;font-size:14px;color:#4a5170;border-style:dashed}
 .soon i{display:block;font-style:normal;font-size:34px;margin-bottom:2px}
 footer{text-align:center;font-weight:900;font-size:13px;color:#fff;text-shadow:0 2px 0 #1d2450;margin-top:4px}
-@media (prefers-reduced-motion:reduce){.mascots img,.play{animation:none}}
+@media (prefers-reduced-motion:reduce){.mascots img,.play,.feat .go{animation:none}}
 </style>
 </head>
 <body>
@@ -66,23 +67,19 @@ footer{text-align:center;font-weight:900;font-size:13px;color:#fff;text-shadow:0
 // bg: true means the game can run as a moving background (?bg=1). With more than one, they take turns.
 const GAMES = [
   { sub: 'gobbletown', name: 'Gobble Town', about: 'Swallow the city. Play with friends.', img: 'gobbletown.png', local: 8787, bg: true },
-  { sub: 'blockparty', name: 'Block Party', about: 'Drop blocks. Clear lines. Beat your best.', img: 'blockparty.png', local: 8788 },
+  { sub: 'blockparty', name: 'Block Party', about: 'Drop blocks. Clear lines. Beat your best.', img: 'blockparty.png', local: 8788, bg: true },
 ];
 const host = location.hostname.replace(/^www\./, ''), local = /^(localhost|127\.|192\.168\.|10\.)/.test(host) || !host.includes('.');
 const url = g => local ? 'http://' + location.hostname + ':' + g.local + '/' : 'https://' + g.sub + '.' + host + '/';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// The first game is the big one with the PLAY button; the rest get cards; then "coming soon" spots.
-const [top, ...rest] = GAMES;
+// Every game is a big tile: tap the one you want to play. Then "coming soon" spots fill the row.
 const soon = ['<div class="card soon"><i>🚧</i>Next game<br>coming soon</div>', '<div class="card soon"><i>💡</i>Got an idea?<br>Tell David!</div>'];
-const card = g => `<a class="card feat" href="${url(g)}"><img src="${g.img}" alt=""><div><b class="gname">${esc(g.name)}</b><small>${esc(g.about)}</small></div></a>`;
-document.getElementById('games').outerHTML =
-  card(top) + `<a class="play" href="${url(top)}">PLAY!</a>` +
-  (rest.length ? rest.map(card).join('') : '') +
-  `<div class="row">${soon.slice(0, rest.length % 2 ? 1 : 2).join('')}</div>`;
+const card = g => `<a class="card feat" href="${url(g)}"><img src="${g.img}" alt=""><div><b class="gname">${esc(g.name)}</b><small>${esc(g.about)}</small></div><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5v17l15-8.5z" fill="#fff" stroke="#1d2450" stroke-width="2.5" stroke-linejoin="round"/></svg></span></a>`;
+document.getElementById('games').outerHTML = GAMES.map(card).join('') + `<div class="row">${soon.join('')}</div>`;
 
 
-// The live city behind everything. Skipped for people who turn off motion, and on slow "save data" connections.
+// The games behind everything, taking turns (Gobble Town's city, then Block Party's board). Skipped for people who turn off motion, and on slow "save data" connections.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
 const live = GAMES.filter(g => g.bg), bg = document.getElementById('bg');
 let turn = 0, frame = null;

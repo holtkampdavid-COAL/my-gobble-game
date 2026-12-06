@@ -317,7 +317,7 @@ function bpMerge(o, n) {
   const od = older.daily || {}, nd = newer.daily || {};
   const daily = { date: DAY.test(nd.date) ? nd.date : '', best: num(nd.best, 1e7), streak: num(nd.streak, 3650), last: DAY.test(nd.last) ? nd.last : '' };
   if (od.date === daily.date) daily.best = Math.max(daily.best, num(od.best, 1e7));
-  return { t: Math.max(+o.t || 0, +n.t || 0), best: Math.max(num(o.best, 1e8), num(n.best, 1e8)), coins: num(newer.coins, 1e7),
+  return { t: Math.max(+o.t || 0, +n.t || 0), best: Math.max(num(o.best, 1e8), num(n.best, 1e8)), blitzBest: Math.max(num(o.blitzBest, 1e8), num(n.blitzBest, 1e8)), coins: num(newer.coins, 1e7),
     games: Math.max(num(o.games, 1e7), num(n.games, 1e7)), inv, adv, daily };
 }
 q.bpSave = db.prepare('SELECT data FROM bp_saves WHERE player_id=?');
@@ -339,18 +339,18 @@ app.post('/api/bp/sync', (req, res) => {
 app.post('/api/bp/score', (req, res) => {
   const p = auth(req, res); if (!p) return;
   const b = req.body || {}, mode = String(b.mode || ''), score = Math.round(+b.score || 0);
-  if (!['classic', 'daily', 'adventure'].includes(mode) || !(score >= 0) || score > 1e7) return res.status(400).json({ error: 'bad score' });
+  if (!['classic', 'daily', 'adventure', 'blitz'].includes(mode) || !(score >= 0) || score > 1e7) return res.status(400).json({ error: 'bad score' });
   const day = DAY.test(b.day || '') ? b.day : null, level = Math.max(0, Math.min(BP_LEVELS, Math.round(+b.level || 0))) || null;
   q.bpAdd.run(p.id, mode, score, level, mode === 'daily' ? day : null, now());
   res.json({ ok: true });
 });
-// The three Block Party boards: best Classic game ever, today's Daily Puzzle, and Adventure stars.
+// The Block Party boards: best Classic game ever, best 90-second Blitz, today's Daily Puzzle, and Adventure stars.
 app.get('/api/bp/top', (req, res) => {
   const tok = reqTok(req), me = (tok && byToken(tok) || {}).id;
   const day = DAY.test(String(req.query.day || '')) ? String(req.query.day) : new Date().toISOString().slice(0, 10);
   const stars = q.bpStars.all().map(r => { let d = {}; try { d = JSON.parse(r.data); } catch (e) {} return { id: r.id, name: r.name, score: (d.adv || []).reduce((a, b) => a + (+b || 0), 0) }; })
     .filter(r => r.score > 0).sort((a, b) => b.score - a.score || a.id - b.id);
-  res.json({ classic: bpBoard(q.bpTop.all('classic', null, null), me), daily: bpBoard(q.bpTop.all('daily', day, day), me), stars: bpBoard(stars, me), day });
+  res.json({ classic: bpBoard(q.bpTop.all('classic', null, null), me), blitz: bpBoard(q.bpTop.all('blitz', null, null), me), daily: bpBoard(q.bpTop.all('daily', day, day), me), stars: bpBoard(stars, me), day });
 });
 
 /* ---------------- Multiplayer lobby: tap Multiplayer, get matched with whoever else is waiting ----------------

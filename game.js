@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=28';
+import { CanvasView, paintRoads } from './canvas-view.js?v=29';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=28';
-import { Cloud } from './cloud.js?v=28';
-import qrcode from './vendor/qrcode.mjs?v=28';
-import { GEO } from './city-geo.js?v=28';
-import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=28';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=29';
+import { Cloud } from './cloud.js?v=29';
+import qrcode from './vendor/qrcode.mjs?v=29';
+import { GEO } from './city-geo.js?v=29';
+import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=29';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -18,7 +18,8 @@ function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,gg=n>>8&255,
 function hash(a,b,s=0){const n=Math.sin(a*127.1+b*311.7+s*74.7)*43758.5453123;return n-Math.floor(n);}
 
 /* ================= world rules (same as 2D) ================= */
-const BLOCK=320,ROAD=80,N=8,W=N*BLOCK+(N+1)*ROAD,R0=16,RMAX=170,G=0.11;
+const BLOCK=320,ROAD=80,N=8,WBASE=N*BLOCK+(N+1)*ROAD,R0=16,RMAX=170,G=0.11;
+let W=WBASE;   // world size: the towns and cities use WBASE, a ward level grows it (setW) so the ward has as much land as Chicago
 const T={
   cone:{w:10,d:10,h:14,pts:1}, hydrant:{w:10,d:10,h:14,pts:1}, trash:{w:14,d:14,h:16,pts:2},
   ball:{w:12,d:12,h:12,pts:1}, duck:{w:12,d:12,h:12,pts:2}, mailbox:{w:12,d:12,h:18,pts:2},
@@ -138,6 +139,7 @@ function place(list,k,x0,y0,x1,y1,extra){const t=T[k];
     if(fits(list,x,y,t.w,t.d)){const o=mk(k,x,y,extra);list.push(o);return o;}}return null;}
 
 function genTown(){
+  setW(city.ward?wardW(city.ward):WBASE);
   objs=[];blocks=[];CITYGEO=null;LOTS=[];PTS_SCALE=1;
   if(city.plan){genCity();return;}
   const mid=(N-1)/2,fun=new Set(),C=city,isTown=!C.special;
@@ -441,7 +443,7 @@ function spawnTraffic(n){const cars=[];
     const ob=mk(carKind(),x,y,{moving:true,road:o});carPose(ob,0);}}
 
 /* ================= natural cities ================= */
-const MR=8,MN=W/MR;let MASK=new Uint8Array(MN*MN);
+const MR=8;let MN=W/MR,MASK=new Uint8Array(MN*MN);
 function buildMask(G){MASK=new Uint8Array(MN*MN);const wd=G.ward,wb=[1e9,1e9,-1e9,-1e9];if(wd)for(const p of wd.poly){wb[0]=Math.min(wb[0],p[0]);wb[1]=Math.min(wb[1],p[1]);wb[2]=Math.max(wb[2],p[0]);wb[3]=Math.max(wb[3],p[1]);}
   const rb=G.rivers.map(r=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of r.pts){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);}return[x0-r.w,y0-r.w,x1+r.w,y1+r.w];});
   for(let j=0;j<MN;j++)for(let i=0;i<MN;i++){const x=(i+.5)*MR,y=(j+.5)*MR;let v=0;
@@ -477,7 +479,7 @@ function clipSegs(G){const out=[];
     push();}
   return out;}
 // occupancy raster so buildings, trees and benches never overlap
-const OR=4,ON=W/OR;let OCC=new Uint8Array(ON*ON);
+const OR=4;let ON=W/OR,OCC=new Uint8Array(ON*ON);
 function rectCells(x,y,w,d,yaw,fn){const c=Math.cos(yaw),s=Math.sin(yaw),ex=(Math.abs(c)*w+Math.abs(s)*d)/2,ey=(Math.abs(s)*w+Math.abs(c)*d)/2;
   const i0=Math.max(0,Math.floor((x-ex)/OR)),i1=Math.min(ON-1,Math.floor((x+ex)/OR)),j0=Math.max(0,Math.floor((y-ey)/OR)),j1=Math.min(ON-1,Math.floor((y+ey)/OR));
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const dx=(i+.5)*OR-x,dy=(j+.5)*OR-y;
@@ -695,7 +697,7 @@ function lineAt(P,v,axis){// value of the other coordinate where a polyline cros
   return null;}
 // Each real city is drawn in a 2880-wide plan; the map is now bigger (about 1.3x the area), so plan shapes are scaled up by SC
 // while street spacing stays the same: that gives more blocks rather than bigger ones.
-const PW=2880,SC=W/PW;
+const PW=2880;let SC=W/PW;
 const scPts=P=>{for(const p of P){p[0]*=SC;p[1]*=SC;}};
 function scShape(s,seen){if(!s||seen.has(s))return;seen.add(s);if(Array.isArray(s)){scPts(s);return;}if(s.r!==undefined){s.x*=SC;s.y*=SC;s.r*=SC;if(s.r0)s.r0*=SC;return;}if(s.rr){s.x*=SC;s.y*=SC;}}
 function scalePlan(G){const seen=new Set();for(const k of['land','lakes','parks','noroad'])for(const s of G[k])scShape(s,seen);
@@ -948,7 +950,8 @@ PLANS.ward=function(id){const WD=WARDS[id],n=WD.n,CG=PLANS.chicago(),G=kit(60+n)
     district=(x,y)=>{if(inShape(x,y,G.airport))return'airport';return'res';};
     sty.airport={tint:'#bdbab2',zone:'park',dens:.05,fill:[['cone',1]]};}
   // nothing is built outside the ward: those cells get mask 3 in buildMask
-  G.bigMax={42:28,44:5,4:10,25:4,41:3}[n];G.district=district;G.ground='#d9d3c3';G.outer=WD.lake?'#5fb6df':'#c6cfb0';return G;};
+  G.bigMax=Math.min(40,Math.round({42:28,44:5,4:10,25:4,41:3}[n]*(W/WBASE)**2));   // same density of tall stacks however big the ward grew
+  G.district=district;G.ground='#d9d3c3';G.outer=WD.lake?'#5fb6df':'#c6cfb0';return G;};
 
 /* ---------- painting a natural city ---------- */
 // outside the ward: the rest of Chicago in a quiet grey street pattern, Lake Michigan, or the suburbs; then a bold ward border
@@ -3117,7 +3120,7 @@ function personStep(o,dt){
   return true;}
 
 /* ================= boats pass UNDER bridges: a world-space mask of road decks over water; boat pixels inside it are hidden ================= */
-const BRG_N=1024,BRG_U={value:null},BRG_DATA=new Uint8Array(BRG_N*BRG_N);
+const BRG_N=1024,BRG_U={value:null},BRG_W={value:W},BRG_DATA=new Uint8Array(BRG_N*BRG_N);
 let fasMesh=null;
 function buildBridgeMask(){BRG_DATA.fill(0);const FAS=[];
   if(CITYGEO&&RG&&RG.edges.length){const E=RG.edges,Nn=RG.nodes,s=BRG_N/W;
@@ -3144,11 +3147,11 @@ function buildBridgeMask(){BRG_DATA.fill(0);const FAS=[];
     fasMesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.2,side:THREE.DoubleSide}));fasMesh.receiveShadow=true;scene.add(fasMesh);}
   if(!BRG_U.value){BRG_U.value=new THREE.DataTexture(BRG_DATA,BRG_N,BRG_N,THREE.RedFormat,THREE.UnsignedByteType);BRG_U.value.magFilter=BRG_U.value.minFilter=THREE.NearestFilter;}
   BRG_U.value.needsUpdate=true;}
-function boatShader(sh){sh.uniforms.uBrg=BRG_U;
+function boatShader(sh){sh.uniforms.uBrg=BRG_U;sh.uniforms.uBW=BRG_W;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vBW;')
     .replace('#include <project_vertex>','#include <project_vertex>\n{vec4 bw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nbw=instanceMatrix*bw;\n#endif\nvBW=(modelMatrix*bw).xyz;}');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vBW;uniform sampler2D uBrg;`)
-    .replace('void main() {',`void main() {\nif(vBW.y<90.&&texture2D(uBrg,vBW.xz/${W.toFixed(1)}).r>.5)discard;`);}
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vBW;uniform sampler2D uBrg;uniform float uBW;`)
+    .replace('void main() {',`void main() {\nif(vBW.y<90.&&texture2D(uBrg,vBW.xz/uBW).r>.5)discard;`);}
 let BOAT_MAT=null,BOAT_DEPTH=null;
 function boatMat(){if(BOAT_MAT)return BOAT_MAT;if(!BRG_U.value)buildBridgeMask();
   BOAT_MAT=OBJ_MAT.clone();BOAT_MAT.onBeforeCompile=sh=>{patchLook(sh,true);boatShader(sh);};BOAT_MAT.customProgramCacheKey=()=>'boat';
@@ -3643,6 +3646,14 @@ function buildGroundMask(){const n=gmcv.width,c=gmcv.getContext('2d',{willReadFr
     d[i]=R;d[i+1]=G;d[i+2]=B;d[i+3]=255;}
   c.putImageData(im,0,0);gMaskTex.needsUpdate=true;}
 const GU={uT:SWAY_U,GW:{value:W},gMask:{value:gMaskTex}};
+// a ward level: grow the world until the ward holds about as much land as Chicago (70% of the base map),
+// keeping its real shape; streets, blocks and buildings stay their normal size, so there are just more of them
+function wardW(wd){const ll=geoLL(wd.lat,wd.lon,wd.m);let a=0;const P=wd.poly.map(([lon,lat])=>ll(lat,lon));
+  for(let i=0,j=P.length-1;i<P.length;j=i++)a+=(P[j][0]+P[i][0])*(P[j][1]-P[i][1]);
+  const f=Math.abs(a/2)/(PW*PW);return WBASE*clamp(Math.sqrt(.7/Math.max(f,.01)),1,2.8);}
+function setW(w){w=Math.round(w/16)*16;if(w===W)return;W=w;MN=W/MR;ON=W/OR;SC=W/PW;MASK=new Uint8Array(MN*MN);OCC=new Uint8Array(ON*ON);
+  GU.GW.value=W;BRG_W.value=W;BLKfor=null;const k=W/WBASE;
+  ground.scale.set(k,1,k);ground.position.set(W/2,0,W/2);outer.scale.set(k,1,k);outer.position.set(W/2,-3,W/2);}
 groundMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,GU);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;')
     .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');

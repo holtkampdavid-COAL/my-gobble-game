@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=26;
+window.APP_V=27;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=26">
+<link rel="stylesheet" href="./game.css?v=27">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -39,6 +39,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   <button class="opt" id="quit" style="margin-top:10px;width:100%">Quit to menu</button></div></div>
 <div id="toast"></div>
 <div id="msg"></div>
+<div id="wardCard" class="hidden"><canvas id="wardFace" width="240" height="240"></canvas><div><small>You're playing as</small><b id="wardTitle"></b><strong id="wardName"></strong><em id="wardArea"></em></div></div>
 <div id="joy"></div><div id="knob"></div>
 
 <div id="menu" class="overlay" data-step="1">
@@ -107,6 +108,9 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
         <button class="opt mapc" data-v="london"><img src="img/london.webp" alt="" draggable="false"><span>London</span></button>
         <button class="opt mapc" data-v="tokyo"><img src="img/tokyo.webp" alt="" draggable="false"><span>Tokyo</span></button>
       </div>
+      <h3 class="wardh">Chicago Wards <small>play as the alder</small></h3>
+      <p class="unl" id="wardHint"></p>
+      <div class="maps" id="wardMaps"></div>
       <button class="go" id="go3">OK!</button>
     </div>
   </div>
@@ -183,7 +187,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=26"></script>
-<script type="module" src="./game.js?v=26"></script>
+<script src="./vendor/peerjs.min.js?v=27"></script>
+<script type="module" src="./game.js?v=27"></script>
 </body>
 </html>

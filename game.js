@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=29';
+import { CanvasView, paintRoads } from './canvas-view.js?v=30';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=29';
-import { Cloud } from './cloud.js?v=29';
-import qrcode from './vendor/qrcode.mjs?v=29';
-import { GEO } from './city-geo.js?v=29';
-import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=29';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=30';
+import { Cloud } from './cloud.js?v=30';
+import qrcode from './vendor/qrcode.mjs?v=30';
+import { GEO } from './city-geo.js?v=30';
+import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=30';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3730,7 +3730,7 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.ShaderM
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec3 vP;void main(){float y=normalize(vP).y;vec3 c=mix(vec3(.80,.87,.91),vec3(.42,.63,.86),smoothstep(.0,.55,y));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));
 skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
-function newTown(){genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
+function newTown(){bgOrbit=null;genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
 function newGame(){
   clearBanners();for(const h of holes)disposeHole(h);clearPopups();pend={pts:0,t:0};tilting.clear();ghosted.clear();for(const g of ghostPool)g.visible=false;
   if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;roundNews=[];
@@ -4216,7 +4216,8 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if
     else if(o.wb){o.moveT-=dt;if(o.moveT<=0){o.moveT=rnd(.5,2);const a=rnd(0,TAU),sp=WSPD[o.k]||WSPD.duck,s=Math.random()<.3?0:rnd(sp[0],sp[1]);o.tvx=Math.cos(a)*s;o.tvy=Math.sin(a)*s;}
       const ea=Math.min(1,dt*5);o.vx+=((o.tvx||0)-o.vx)*ea;o.vy+=((o.tvy||0)-o.vy)*ea;if(Math.abs(o.vx)+Math.abs(o.vy)<.5&&!o.tvx&&!o.tvy)o.vx=o.vy=0;
       o.x=clamp(o.x+o.vx*dt,o.wb[0]+6,o.wb[2]-6);o.y=clamp(o.y+o.vy*dt,o.wb[1]+6,o.wb[3]-6);}}
-  if(state!=='play'){cam.x+=dt*22;cam.y+=dt*10;if(cam.x>W-350)cam.x=350;if(cam.y>W-350)cam.y=350;cam.D=targetD(55);return;}
+  if(state!=='play'){if(bgOrbit){const o=bgOrbit;o.t+=dt*.08;cam.x=o.x+o.R*Math.cos(o.t);cam.y=o.y+o.R*.75*Math.sin(o.t);}
+    else{cam.x+=dt*22;cam.y+=dt*10;if(cam.x>W-350)cam.x=350;if(cam.y>W-350)cam.y=350;}cam.D=targetD(55);return;}
   if(introT>0){introStep(dt,elapsed);return;}
   timeLeft-=dt;raceT+=dt;
   if(MP.on&&!MP.host){if(timeLeft<0)timeLeft=0;}
@@ -4656,7 +4657,17 @@ function drawWardArt(cv,n){const c=cv.getContext('2d'),S=cv.width/400;c.save();c
 {const box=$('wardMaps');for(const id of WARD_ORDER){const w=WARDS[id],b=document.createElement('button');b.className='opt mapc ward';b.dataset.v=id;
   const cv=document.createElement('canvas');cv.width=400;cv.height=320;drawWardArt(cv,w.n);b.appendChild(cv);const nm=w.alder.split(' ');
   const sp=document.createElement('span');sp.innerHTML=esc(ordinal(w.n))+' Ward<small>Play as '+esc(nm[0][0]+'.'+nm.slice(1).join(' '))+'</small>';b.appendChild(sp);box.appendChild(b);}}
-function pickCity(v){if(cityId===v)return;cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}newTown();}
+function pickCity(v){if(cityId===v)return;cityId=v;city=CITIES[v];try{localStorage.setItem('gobbleMap',v);}catch(e){}if(state!=='menu')newTown();}
+// the home screen always shows downtown Chicago (the Loop, 42nd Ward): a slow loop past City Hall, Willis Tower and the Bean,
+// kept well inside the ward so the edge of the map never shows. The real map is built when a game starts.
+const MENU_BG='w42',BG_SIGHTS=new Set(['cityhall','willis','bean','trumptower']);let bgOrbit=null;
+function menuBackdrop(){if(bgOrbit)return;const c=city;city=CITIES[MENU_BG];newTown();city=c;
+  // pick the loop with the most tall buildings and sights along it, where every point of it (and a margin) is on land inside the ward
+  const big=objs.filter(o=>o.h>60||BG_SIGHTS.has(o.k)),R=260,ok=(x,y)=>{for(let a=0;a<TAU;a+=TAU/24)for(const m of[0,260]){const r=R+m;if(!isLand(x+r*Math.cos(a),y+r*.75*Math.sin(a)))return false;}return isLand(x,y);};
+  let best=null,bs=-1;for(let y=400;y<W-400;y+=80)for(let x=400;x<W-400;x+=80){if(!ok(x,y))continue;let sc=0;
+    for(const o of big){const d=Math.hypot((o.x-x)/R,(o.y-y)/(R*.75));if(d<1.6)sc+=BG_SIGHTS.has(o.k)?8:1;}if(sc>bs){bs=sc;best=[x,y];}}
+  if(!best){const L=objs.filter(o=>BG_SIGHTS.has(o.k));best=L.length?[L[0].x,L[0].y]:[W/2,W/2];}
+  bgOrbit={x:best[0],y:best[1],R,t:0};cam.x=best[0]+R;cam.y=best[1];}
 // show every city, grey out the ones not won yet, and keep the pick on an open city
 const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#ffd23f" stroke="#1d2450" stroke-width="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#1d2450" stroke-width="2.4"/></svg>';
 const shortName=id=>id==='dc'?'DC':CITIES[id].name;
@@ -4708,12 +4719,12 @@ $('go3').onclick=async()=>{if(!nameOk()){menuStep(2);return needName();}if(!(awa
 $('nextCity').onclick=()=>{initAudio();pickCity($('nextCity').dataset.v);newGame();};
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
 $('toMenu').onclick=()=>{updCoins();showChamp();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
-  for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();};
+  for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();menuBackdrop();};
 function setPause(p){if(state!=='play')return;if(paused&&!p)last=performance.now();paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
 $('pause').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);
 $('restart').onclick=()=>{if(MP.on)return;paused=false;$('pausem').classList.add('hidden');initAudio();newGame();};
 $('quit').onclick=()=>{updCoins();mpLeave();resetStar();paused=false;$('pausem').classList.add('hidden');clearBanners();['topl','timer','board','pause','mute'].forEach(i=>$(i).classList.add('hidden'));
-  menuStep(1);$('menu').classList.remove('hidden');state='menu';for(const h of holes)disposeHole(h);holes=[];clearPopups();for(const el of INDS)el.style.display='none';showBest();newTown();};
+  menuStep(1);$('menu').classList.remove('hidden');state='menu';for(const h of holes)disposeHole(h);holes=[];clearPopups();for(const el of INDS)el.style.display='none';showBest();menuBackdrop();};
 addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='play')setPause(!paused);}});
 $('mute').onclick=()=>{muted=!muted;$('mute').innerHTML=muted?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#e2584d" stroke-width="2.4" stroke-linecap="round"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#35546a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';};
 $('name').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.target.blur();$('next2').click();}});
@@ -4805,7 +4816,7 @@ function mpOverButtons(){const a=$('again'),b=$('toMenu');
 function mpLeave(){if(!MP.net)return;const n=MP.net;MP.net=null;
   if(MP.host){n.all({t:'bye'});setTimeout(()=>n.close(),250);}else n.close();
   MP.on=false;MP.host=false;MP.lobby=[];MP.roster=[];MP.table.clear();
-  if(MP.saved){({cityId,mode,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")newTown();}
+  if(MP.saved){({cityId,mode,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")menuBackdrop();}
   $('restart').classList.remove('hidden');mpOverButtons();}
 function mpDropped(msg){if(!MP.on)return;mpLeave();
   if(QM.on&&state==='menu')return;   // in the lobby: the server hands out the next room
@@ -4898,7 +4909,7 @@ $('qmBanner').onclick=()=>$('mpBtn').onclick();
 addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
 {const j=new URLSearchParams(location.search).get('join');if(j&&!BG)mpOpen(j);}
 
-newTown();cam.D=targetD(55);
+menuBackdrop();cam.D=targetD(55);
 RAPIER.init().then(()=>{physReady=true;$('play').disabled=false;$('play').textContent='PLAY!';menuStep($('menu').dataset.step);}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});
 requestAnimationFrame(frame);
 window.__t={get holes(){return holes},get player(){return player},get objs(){return objs},get q(){return qLevel},renderer,setLevel,lvPts,get spawned(){return spawnedCount},mkx:(...q)=>{const o=mk(...q);return o},rebuild:()=>buildInstances(),gcv,get RG(){return RG},get cam(){return cam},get geo(){return CITYGEO},get lots(){return LOTS},physReset(){physReset()},get active(){return active},get world(){return world},tick(n){for(let i=0;i<n;i++)update(1/60);},getGeo,star:()=>STAR,get mp(){return MP},setTime(v){timeLeft=v}};

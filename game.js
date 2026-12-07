@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=31';
+import { CanvasView, paintRoads } from './canvas-view.js?v=32';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=31';
-import { Cloud } from './cloud.js?v=31';
-import qrcode from './vendor/qrcode.mjs?v=31';
-import { GEO } from './city-geo.js?v=31';
-import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=31';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=32';
+import { Cloud } from './cloud.js?v=32';
+import qrcode from './vendor/qrcode.mjs?v=32';
+import { GEO } from './city-geo.js?v=32';
+import { WARDS, WARD_ORDER, ordinal } from './wards.js?v=32';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3378,7 +3378,7 @@ function holeMeshes(h){sharedMouthMats();
   const well=new THREE.Mesh(wellGeo,wellMat);
   const floor=new THREE.Mesh(floorGeo,floorMat);
   const tongue=new THREE.Mesh(tongueGeo,TONGUE_MAT);
-  const lk=h.look;   // a ward level: the player is a busted Chicago pothole (asphalt rim, broken-pavement teeth, the ward's sawhorse sign)
+  const lk=h.look;   // a ward level: a busted Chicago pothole (asphalt rim, gravel), its broken edge tinted with the player's colour
   const lipMat=lk?glossy('#3a3e44',.92,.05):skinLipMat(h.skin,h.color),lipInMat=glossy(lk?'#1c1e21':shade(h.color,-.45),.5,.2);
   const lips=new THREE.Mesh(lipsGeo,lipMat);lips.castShadow=true;
   const lipIn=new THREE.Mesh(lipInGeo,lipInMat);
@@ -3388,7 +3388,7 @@ function holeMeshes(h){sharedMouthMats();
   for(const side of[-1,1]){const e={side,w:new THREE.Mesh(eyeGeo,EYE_MAT),i:new THREE.Mesh(irisGeo,irisMat),p:new THREE.Mesh(pupilGeo,PUPIL_MAT),g:new THREE.Mesh(pupilGeo,GLINT_MAT),
       l:new THREE.Mesh(lidGeo,lidMat),b:new THREE.Mesh(browGeo,browMat)};
     e.w.castShadow=true;eyes.add(e.w,e.i,e.p,e.g,e.l,e.b);E.push(e);}
-  const face=lk?potholeFace(lk):h.theme?themeDeco(h.theme):null;if(face)eyes.add(face.g);
+  const face=lk?potholeFace(h):h.theme?themeDeco(h.theme):null;if(face)eyes.add(face.g);
   const parts=[mask,well,floor,tongue,lips,lipIn,teeth,glow,eyes];
   let halo=null;if(!h.bot){halo=new THREE.Mesh(haloGeo,new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.5,depthWrite:false}));parts.push(halo);}
   for(const m of parts){m.frustumCulled=false;m.traverse(c=>c.frustumCulled=false);scene.add(m);}
@@ -3400,7 +3400,7 @@ function holeMeshes(h){sharedMouthMats();
     own:[wellMat,lipMat,lipInMat,glow.material,lidMat,browMat,irisMat,halo&&halo.material].concat(face?face.mats:[])};
 }
 // Ward levels: the player is a pothole, seen from straight above: a jagged ring of broken asphalt round the hole, cracks running
-// out into the street, gravel round the inside edge, and an orange city sawhorse with the ward and the alder's name. No face.
+// out into the street and gravel round the inside edge. No face.
 // Everything is in units of the hole's radius, in the eyes group; north (-z) is the top.
 // the ward bots: everything in units of the hole's radius, lying round the hole in the eyes group
 const DECO_VS=`varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -3432,20 +3432,13 @@ function themeDeco(th){const g=new THREE.Group(),mats=[],M=(c,r=.5,e=.2,x)=>{con
         o.position.set(Math.cos(a)*d,.2+.25*(1-f),Math.sin(a)*d);const k=(f<.1?f*10:1)*(1-Math.max(0,f-.85)/.15);o.rotation.y=-a;o.scale.set(k,k*.7,k*(1.5+f*5));}   // stretched along the way it is flying
       if(boat){const a=-t*.9;boat.position.set(Math.cos(a)*1.6,0,Math.sin(a)*1.6);boat.rotation.y=-a;}};}
   return{g,mats,tick};}
-function signCanvas(lk,W=512,H=150){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
-  for(let i=-6;i<16;i++){c.fillStyle=i%2?'#ff7a1a':'#ffffff';c.beginPath();c.moveTo(i*48,0);c.lineTo(i*48+48,0);c.lineTo(i*48,H);c.lineTo(i*48-48,H);c.fill();}
-  c.lineWidth=10;c.strokeStyle='#1d2450';c.strokeRect(5,5,W-10,H-10);
-  const t1=ordinal(lk.n).toUpperCase()+' WARD',t2='ALD. '+lk.alder.split(' ').slice(1).join(' ').toUpperCase();
-  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
-  for(const[t,y,f]of[[t1,H*.36,H*.36],[t2,H*.74,H*.27]]){c.font=`${Math.round(f)}px "Lilita One",Arial Black,sans-serif`;c.lineWidth=f*.32;c.strokeStyle='#1d2450';c.strokeText(t,W/2,y);c.fillStyle='#ffffff';c.fillText(t,W/2,y);}
-  return cv;}
-function potholeFace(lk){const g=new THREE.Group(),mats=[],M=(c,r=.9,e=.05,x)=>{const m=glossy(c,r,e);if(x)Object.assign(m,x);mats.push(m);return m;},
+function potholeFace(h){const g=new THREE.Group(),mats=[],M=(c,r=.9,e=.05,x)=>{const m=glossy(c,r,e);if(x)Object.assign(m,x);mats.push(m);return m;},
     pf={polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2},
     flat=(shape,m,y)=>{const geo=new THREE.ShapeGeometry(shape,40);geo.rotateX(Math.PI/2);m.side=THREE.DoubleSide;const o=new THREE.Mesh(geo,m);o.position.y=y;o.receiveShadow=true;g.add(o);return o;},
     jag=(cx,cz,rx,rz,amt,n,seed)=>{const sh=new THREE.Shape();for(let i=0;i<n;i++){const a=i/n*TAU,k=1+(hash(i,seed)-.5)*amt,x=cx+Math.cos(a)*rx*k,z=cz+Math.sin(a)*rz*k;i?sh.lineTo(x,z):sh.moveTo(x,z);}sh.closePath();return sh;};
   // the broken asphalt round the hole (reaching north far enough to hold the eyes), with the hole cut out
   const rim=jag(0,-.3,1.62,1.78,.22,34,11);const hole=new THREE.Path();hole.absarc(0,0,1.02,0,TAU,true);rim.holes.push(hole);flat(rim,M('#30343a',.95,.03,pf),.012);
-  const lip=jag(0,0,1.22,1.22,.16,26,12);const h2=new THREE.Path();h2.absarc(0,0,1.02,0,TAU,true);lip.holes.push(h2);flat(lip,M('#5c6168',.92,.04,pf),.02);
+  const lip=jag(0,0,1.22,1.22,.16,26,12);const h2=new THREE.Path();h2.absarc(0,0,1.02,0,TAU,true);lip.holes.push(h2);flat(lip,M('#'+new THREE.Color('#5c6168').lerp(new THREE.Color(h.color),.26).getHexString(),.92,.04,pf),.02);
   // cracks running out into the street, and loose bits of pavement
   const crk=M('#1a1c20',.95,0,pf);for(let i=0;i<9;i++){let a=hash(i,21)*TAU,x=Math.cos(a)*1.45,z=-.3+Math.sin(a)*1.6;
     for(let k=0;k<3;k++){const b=a+(hash(i*3+k,22)-.5)*1.1,L=.32+hash(i,23)*.25,nx=x+Math.cos(b)*L,nz=z+Math.sin(b)*L;
@@ -3456,12 +3449,6 @@ function potholeFace(lk){const g=new THREE.Group(),mats=[],M=(c,r=.9,e=.05,x)=>{
   const grv=[M('#8a8d91',.95,.02,{flatShading:true}),M('#6b6e72',.95,.02,{flatShading:true}),M('#a09a90',.95,.02,{flatShading:true})],gg=new THREE.DodecahedronGeometry(1,0);
   for(let i=0;i<90;i++){const a=hash(i,61)*TAU,inner=i<60,d=inner?.9+hash(i,62)*.2:.97,y=inner?.03:-.08-hash(i,63)*.55,sz=.035+hash(i,64)*.05;
     const o=new THREE.Mesh(gg,grv[i%3]);o.position.set(Math.cos(a)*d,y,Math.sin(a)*d);o.scale.set(sz,sz*.6,sz*(.8+hash(i,65)*.5));o.rotation.set(hash(i,66)*3,hash(i,67)*3,0);g.add(o);}
-  // the city sawhorse just north of the hole: a striped board on two pairs of legs, facing the camera
-  const tex=new THREE.CanvasTexture(signCanvas(lk));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;mats.push(tex);
-  const sg=new THREE.Group();sg.position.set(0,0,-2.3);g.add(sg);
-  const board=new THREE.Mesh(new THREE.BoxGeometry(1.9,.56,.06),[M('#ff7a1a'),M('#ff7a1a'),M('#ff7a1a'),M('#ff7a1a'),M('#ffffff',.6,.1,{map:tex}),M('#ff7a1a')]);board.position.y=.78;board.castShadow=true;sg.add(board);
-  const leg=M('#e8e6e0',.6,.1);for(const sx of[-.78,.78])for(const sz of[-1,1]){const o=new THREE.Mesh(new THREE.BoxGeometry(.07,1.05,.07),leg);o.position.set(sx,.5,sz*.16);o.rotation.x=sz*.3;o.castShadow=true;sg.add(o);}
-  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),M('#ffcf33',.3,.3,{emissive:new THREE.Color('#ffb300'),emissiveIntensity:.8}));lamp.position.set(.82,1.12,0);sg.add(lamp);
   return{g,mats};}
 function disposeHole(h){if(!h.m)return;for(const m of h.m.parts)scene.remove(m);for(const mt of h.m.own)if(mt)mt.dispose();h.m.el.remove();h.m=null;}
 function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
@@ -3497,9 +3484,73 @@ function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
   if(m.halo){const pl=Math.sin(now*.004)*.5+.5;m.halo.position.set(h.x,.4,h.y);const s=r*1.18+2+pl*3;m.halo.scale.set(s,1,s);m.halo.material.opacity=.2+.25*pl;}
 }
 
+/* ================= War on Potholes: the alder's patch trucks =================
+   Ward levels only, single player. Trucks drive out after GO and chase the nearest pothole they can patch.
+   A truck that catches you patches you: you lose 3 levels (at level 1 you are patched for good, and lose).
+   A pothole big enough (TRUCK_EAT_R) eats the truck for bonus points instead. The 311 meter fills as the
+   city gets eaten; each stage sends one more truck and makes them all a bit faster. */
+let TRUCKS=[],CALLS=0,CALL_STAGE=0,patchedOut=false;
+const TRUCK_EAT_R=46,TRUCK_PTS=30,CALL_STEPS=[0,110,280,520],CALL_MAX=520;
+const WAR=()=>!!(city.ward&&!MP.on);
+let TRUCK_MATS=null;
+function truckMesh(){const M=TRUCK_MATS||(TRUCK_MATS={org:glossy('#ff7a1a',.45,.25),dk:glossy('#3a3d42',.6,.2),tar:glossy('#141517',.9,.05),wh:glossy('#f4f4f0',.4,.2),
+    gl:glossy('#9fd3ec',.15,.7),tyre:glossy('#151515',.8,.1),lt:new THREE.MeshStandardMaterial({color:'#ffc400',emissive:new THREE.Color('#ff9d00'),emissiveIntensity:1})});
+  const g=new THREE.Group(),B=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+  B(16,15,22,M.org,19,10.5,0);B(1,6,17,M.gl,27.2,13,0);B(36,13,24,M.dk,-7,9.5,0);B(32,2.5,20,M.tar,-7,16.6,0);B(52,2.4,24.6,M.wh,0,6,0);
+  const bar=B(4,2,18,M.lt,18,19,0);
+  for(const x of[-17,16])for(const z of[-11,11]){const w=new THREE.Mesh(new THREE.CylinderGeometry(5,5,4,14).rotateX(HP),M.tyre);w.position.set(x,5,z);g.add(w);}
+  // steam off the hot asphalt
+  const st=[];for(let i=0;i<3;i++){const o=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.35,depthWrite:false}));o.position.set(-14+i*7,20,0);g.add(o);st.push(o);}
+  g.userData={bar,st};scene.add(g);return g;}
+function farRoadPt(){let best=null,bd=-1;for(let i=0;i<30;i++){const p=randRoadPt();if(!p)break;const d=Math.min(...holes.filter(h=>h.alive).map(h=>Math.hypot(h.x-p[0],h.y-p[1])));if(d>bd){bd=d;best=p;}if(d>900)break;}return best||[W/2,W/2];}
+function newTruck(){const[x,y]=farRoadPt();return{x,y,a:rnd(0,TAU),target:null,wp:null,think:0,cool:1,stuck:0,gone:false,sink:0,respawn:0,mesh:truckMesh()};}
+function clearTrucks(){for(const t of TRUCKS){scene.remove(t.mesh);t.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.opacity!==undefined&&o.material.transparent)o.material.dispose();});}TRUCKS=[];CALLS=0;CALL_STAGE=0;patchedOut=false;}
+function nearTruck(h){let b=null,bd=1e9;for(const t of TRUCKS){if(t.gone)continue;const d=Math.hypot(t.x-h.x,t.y-h.y);if(d<bd){bd=d;b=t;}}return b?[b,bd]:null;}
+function fleeDir(h){if(h.r>=TRUCK_EAT_R)return null;const n=nearTruck(h);if(!n||n[1]>h.r+170)return null;const[t,d]=n;return[(h.x-t.x)/(d||1),(h.y-t.y)/(d||1)];}
+function trucksTick(dt){if(!WAR())return false;
+  const st=CALL_STEPS.filter(c=>CALLS>=c).length-1;
+  if(st>CALL_STAGE){CALL_STAGE=st;showMsg(['','311 is ringing! Another patch truck!','311 is ANGRY! More trucks, faster!','311 is FURIOUS! All trucks out!'][st],1.8);buzz(40);}
+  if(!TRUCKS.length)toast('Alderman '+city.ward.alder.split(' ').slice(1).join(' ')+"'s patch trucks are rolling!");
+  while(TRUCKS.length<1+CALL_STAGE)TRUCKS.push(newTruck());
+  const sp=(100+player.r*1.6)*(.6+.08*CALL_STAGE);
+  for(const t of TRUCKS){
+    if(t.sink>0){t.sink+=dt;if(t.sink>.8){t.sink=0;t.gone=true;t.respawn=8;t.mesh.visible=false;}continue;}
+    if(t.gone){t.respawn-=dt;if(t.respawn<=0){const[x,y]=farRoadPt();Object.assign(t,{x,y,gone:false,cool:1,target:null});t.mesh.visible=true;t.mesh.scale.setScalar(1);}continue;}
+    t.cool=Math.max(0,t.cool-dt);t.think-=dt;
+    if(t.think<=0){t.think=.35;let best=null,bd=1e9;
+      for(const h of holes){if(!h.alive||h.r>=TRUCK_EAT_R||h.patchT>0)continue;const d=Math.hypot(h.x-t.x,h.y-t.y)*(h===player?.85:1);if(d<bd){bd=d;best=h;}}
+      t.target=t.cool>0||t.stuck>1.2?null:best;
+      if(!t.target&&(!t.wp||Math.hypot(t.wp[0]-t.x,t.wp[1]-t.y)<50||t.stuck>1.2)){t.wp=randRoadPt()||[t.x,t.y];t.stuck=0;}}
+    const tx=t.target?t.target.x:t.wp?t.wp[0]:t.x,ty=t.target?t.target.y:t.wp?t.wp[1]:t.y;
+    t.a+=clamp(wrapA(Math.atan2(ty-t.y,tx-t.x)-t.a),-dt*3.2,dt*3.2);
+    let moved=false;for(const off of[0,.45,-.45,.9,-.9,1.5,-1.5]){const a=t.a+off,nx=t.x+Math.cos(a)*sp*dt,ny=t.y+Math.sin(a)*sp*dt;
+      if(canRun(nx,ny)&&canRun(nx+Math.cos(a)*22,ny+Math.sin(a)*22)){t.x=nx;t.y=ny;if(off)t.a+=off*dt*4;moved=true;break;}}
+    t.stuck=moved?Math.max(0,t.stuck-dt):t.stuck+dt;if(!moved)t.a+=dt*2;}
+  for(const h of holes)if(h.patchT>0)h.patchT-=dt;
+  for(const t of TRUCKS){if(t.gone||t.sink)continue;
+    for(const h of holes){if(!h.alive)continue;const d=Math.hypot(h.x-t.x,h.y-t.y);if(d>h.r*.8+8)continue;
+      if(h.r>=TRUCK_EAT_R){eatTruck(t,h);break;}
+      if(t.cool<=0&&!(h.patchT>0)){if(patchHole(t,h))return true;break;}}}
+  return false;}
+function eatTruck(t,h){t.sink=.01;t.target=null;const pts=Math.round(TRUCK_PTS*PMUL);h.score+=pts;grow(h,TRUCK_PTS);h.chomp=1;
+  addPopup(t.x,t.y,'+'+pts+' PATCH TRUCK!','#ff7a1a',h===player?h:null);if(h===player){chime();buzz(60);shake=Math.max(shake,8);}}
+function patchHole(t,h){h.patchT=2.5;t.cool=3;t.target=null;t.wp=randRoadPt();
+  if(h.lvl<=1){   // already as small as it gets: patched for good
+    if(h===player){patchedOut=true;addPopup(h.x,h.y,'PATCHED!','#ff7a1a',h);buzz(200);shake=Math.max(shake,14);updateHud();endGame();return true;}
+    addPopup(h.x,h.y,'PATCHED!','#ff7a1a');h.alive=false;h.respawn=3;setLevel(h,1);return false;}
+  const L=Math.max(1,h.lvl-3);h.lvl=L;h.xp=lvPts(L);h.rFrom=h.r;h.rTo=lvR(L);h.lvT=0;
+  addPopup(h.x,h.y,'PATCHED! -3 levels','#ff7a1a',h===player?h:null);if(h===player){buzz(90);shake=Math.max(shake,10);}return false;}
+function syncTrucks(now){const t0=now/1000;for(const t of TRUCKS){const g=t.mesh;if(!g.visible)continue;
+  g.position.set(t.x,0,t.y);g.rotation.y=-t.a;
+  if(t.sink>0){const k=Math.min(1,t.sink/.8);g.position.y=-k*40;g.scale.setScalar(1-k*.7);g.rotation.y+=k*4;}
+  g.userData.bar.material.emissiveIntensity=Math.sin(t0*12)>0?1.4:.2;
+  g.userData.st.forEach((o,i)=>{const f=(t0*.8+i/3)%1;o.position.y=18+f*16;o.scale.setScalar(.6+f*1.6);o.material.opacity=.4*(1-f);});}}
+
 /* ================= holes / players ================= */
-// in a ward level the three bots are a sparkly donut, a Chicago River whirlpool (it has really happened) and a black hole
-const WARD_BOTS=[['donut','Jelly Donut','#ff6fb5'],['whirl','River Whirlpool','#1fb39a'],['blackhole','Black Hole','#8a5cff']];
+// War on Potholes (ward levels): every hole is a pothole in its own colour. Three skins turn it into a sparkly donut, a
+// Chicago River whirlpool (it has really happened) or a black hole, and they still play exactly like a pothole.
+const WARD_SKIN3D={donut:'donut',blackhole:'blackhole',whirlpool:'whirl'};
+function wardLook(h){h.look=h.theme=null;if(!city.ward)return;const th=WARD_SKIN3D[h.skin];if(th)h.theme=th;else h.look={pot:1};}
 const BOTS=[['Muncher','#ff9f1c'],['Gulpy','#2ec4b6'],['Captain Crumb','#8e44ad'],['Snacky','#e71d36'],['Big Bertha','#3a86ff'],['Zoomer','#06d6a0'],['Chompy','#ffbe0b']];
 const COLORS=['#ff5a5f','#3a86ff','#8338ec','#06d6a0','#ffbe0b','#ff70a6','#fb5607'];
 let holes=[],player=null,mode='easy',roundLen=120,timeLeft=120,state='menu',myColor=COLORS[0],winBy='time',goal=1050,timeLen=120,raceT=0;
@@ -3765,22 +3816,21 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.ShaderM
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec3 vP;void main(){float y=normalize(vP).y;vec3 c=mix(vec3(.80,.87,.91),vec3(.42,.63,.86),smoothstep(.0,.55,y));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'}));
 skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
-function newTown(){bgOrbit=null;genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
+function newTown(){bgOrbit=null;clearTrucks();genTown();stackifyRows();recordSpots();outer.material.color.set(CITYGEO?CITYGEO.outer||'#5fb6df':'#83c98a');paintGround();buildRoadMesh();buildBridgeMask();if(canvasView)paintRoads(gcv,roadMesh?.geometry,W);buildInstances();startCount=objs.length;startCars=objs.filter(o=>o.moving).length;spawnClk=bldClk=carClk=1;}
 function newGame(){
   clearBanners();for(const h of holes)disposeHole(h);clearPopups();pend={pts:0,t:0};tilting.clear();ghosted.clear();for(const g of ghostPool)g.visible=false;
   if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;roundNews=[];
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
-  // in a ward you play as its alder: the scoreboard and your label show e.g. Alderman Robinson (scores still go under your own name)
-  player.realName=player.name;if(city.ward){const p=city.ward.alder.split(' ');player.name='Alderman '+p.slice(1).join(' ');}
-  player.human=true;player.look=city.ward?{n:city.ward.n,alder:city.ward.alder}:null;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
+  player.realName=player.name;
+  player.human=true;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
   if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;h.skin=SKINS[r.skin]?r.skin:'classic';h.trail=TRAILS[r.trail]?r.trail:'none';if(!own){h.net=true;h.buf=[];}holes.push(h);}}
   else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
-  pool.forEach(([n,c],i)=>{const h=mkHole(n,c,true);if(city.ward){const T=WARD_BOTS[i%3];h.theme=T[0];h.name=T[1];h.color=T[2];}holes.push(h);});}
+  for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
   // Every phone knows the same starting positions, even before its first network update.
   if(MP.on)withSeed(MP.seed,()=>{for(const r of MP.roster)spawn(holes.find(h=>h.pid===r.id));});
   else for(const h of holes)spawn(h);
-  for(const h of holes)holeMeshes(h);
+  for(const h of holes){wardLook(h);holeMeshes(h);}
   initPhysics();
   UNL=UNLOCKS.filter(u=>objs.some(o=>o.k===u[0]));
   for(const[k]of UNL)if(T[k].r<player.rTo*.92)unlocked.add(k);
@@ -3822,7 +3872,8 @@ function introStart(){
   }
   introT=INTRO;
   const wc=$('wardCard'),w=city.ward;wc.classList.toggle('hidden',!w);
-  if(w){drawPothole($('wardFace'),w);$('wardTitle').textContent='the '+ordinal(w.n)+' Ward Alderperson,';$('wardName').textContent=w.alder;$('wardArea').textContent=w.area+' · gobble up your ward!';}
+  if(w){drawPothole($('wardFace'),w);$('wardKick').textContent='OFFICIAL PROCLAMATION';$('wardTitle').textContent='Alderman '+w.alder+', '+ordinal(w.n)+' Ward:';$('wardName').textContent='WAR ON POTHOLES!';
+    $('wardArea').textContent=WAR()?'Patch trucks are coming. Eat '+w.area+' before they fill you in!':w.area;}
   $('msg').classList.add('flyover');
   introMessage();
 }
@@ -3877,9 +3928,9 @@ function rank(){return holes.slice().sort((a,b)=>b.score-a.score);}
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
 function endGame(){
   if(MP.on&&MP.host)mpSend({t:'end',sc:holes.map(h=>[h.pid,h.score])});
-  state='over';clearBanners();resetStar();const rk=rank(),pos=rk.indexOf(player)+1;
+  state='over';clearBanners();resetStar();const rk=rank(),pos=patchedOut?rk.length:rk.indexOf(player)+1;
   const medal=['1st','2nd','3rd'];
-  $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
+  $('place').textContent=patchedOut?'PATCHED!':pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
   let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
   Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)}).then(()=>showChamp());
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
@@ -3890,6 +3941,7 @@ function endGame(){
     if(unl)$('overSub').textContent=CITIES[unl].name+' is unlocked!';
     if(nx){nb.textContent=(O===WARD_ORDER?'NEXT: ':'NEXT CITY: ')+CITIES[nx].name.toUpperCase();nb.dataset.v=nx;nb.classList.remove('hidden');}}
   else if(!MP.on&&!beaten.has(cityId))$('overSub').textContent+=' · Finish 1st to unlock the next city';
+  if(patchedOut)$('overSub').textContent='Alderman '+city.ward.alder.split(' ').slice(1).join(' ')+"'s crew filled you in! Dodge the orange trucks, or grow big enough to eat them.";
   const rw=rewardsEnd(pos,rk),st=rw.stars?'<div class="rwstars">'+[1,2,3].map(i=>i<=rw.stars?'★':'☆').join('')+'</div>':'';
   $('rewardsBox').innerHTML=st+'<div class="rwcoins"><span class="coin"></span>+'+rw.earn+' coins <small>(you have '+SAVE.coins+')</small></div>'+roundNews.map(n=>'<div class="rwnews">'+esc(n)+'</div>').join('');
   $('results').innerHTML=rk.map((h,i)=>`<div class="${h===player?'me':''}"><span>${i+1}. <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h.color}"></span> ${esc(h.name)}</span><span>${h.score}</span></div>`).join('');
@@ -3899,6 +3951,7 @@ function endGame(){
   if(skinQ.length)setTimeout(skinPopNext,1200);
 }
 function updateHud(){
+  {const c=$('calls');if(c){const on=WAR()&&state==='play';c.classList.toggle('hidden',!on);if(on){c.querySelector('b').style.width=Math.round(100*Math.min(1,CALLS/CALL_MAX))+'%';c.querySelector('em').textContent=['QUIET','BUSY','ANGRY','FURIOUS'][CALL_STAGE];}}}
   const m=Math.max(0,Math.ceil(timeLeft)),t=$('timer');if(winBy==='score'){const lead=Math.max(...holes.map(h=>h.score));t.textContent=Math.min(player.score,goal)+' / '+goal;t.classList.toggle('low',lead>=goal*.85&&rank()[0]!==player);}
   else{t.textContent=Math.floor(m/60)+':'+String(m%60).padStart(2,'0');t.classList.toggle('low',m<=10);}
   $('lvl').textContent='Level '+player.lvl;$('score').textContent=player.score+' pts';
@@ -4049,7 +4102,7 @@ function deactivate(o){__dbg.deact++;const t=o.body.translation(),q=o.body.rotat
   else{o.pose={x:t.x,y:Math.max(t.y,.5),z:t.z,q:{x:q.x,y:q.y,z:q.z,w:q.w}};}
   setInst(o);}
 const BIG16=()=>.92*lvR(15),BIG21=()=>.92*lvR(20),BIG8=()=>.92*lvR(7),BIG13=()=>.92*lvR(12),BIG5=()=>.92*lvR(4),BIG11=()=>.92*lvR(10),BIG15=()=>.92*lvR(14),BIG20=()=>.92*lvR(19);   // too big for a level-10 / level-14 hole => level 11+ / 15+ item
-function creditEat(o,h){__dbg.eat++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(PMUL*(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0)));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
+function creditEat(o,h){__dbg.eat++;CALLS++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(PMUL*(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0)));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
   if(h===player){sfx(o.r);rewardsEat(o,h);if(!pend.pts)pend.t=.4;pend.pts+=pv;if(o.r>30){buzz(25);shake=Math.min(8,o.r*.07);}}}
 function nearestHole(o){let best=null,bd=1e9;for(const h of holes){if(!h.alive)continue;const d=Math.hypot(h.x-o.x,h.y-o.y)-h.r;if(d<bd){bd=d;best=h;}}return[best,bd];}
 function stepPhysics(dt){
@@ -4258,6 +4311,7 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if
   if(MP.on&&!MP.host){if(timeLeft<0)timeLeft=0;}
   else{if(winBy==='score'&&holes.some(h=>h.score>=goal)){updateHud();endGame();return;}
   if(timeLeft<=0){timeLeft=0;updateHud();endGame();return;}}
+  if(trucksTick(dt))return;
   for(const h of holes){
     if(h.net){netHole(h,dt);continue;}
     if(!h.alive){h.respawn-=dt;if(h.respawn<=0){spawn(h);if(h===player)$('msg').style.display='none';}continue;}
@@ -4266,6 +4320,7 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);if
       if(h.target){if(h.target.eaten||h.target.gone||h.target.alive===false){h.target=null;h.think=0;dx=h.dx;dy=h.dy;}
         else{const tx=h.target.x-h.x,ty=h.target.y-h.y,m=Math.hypot(tx,ty)||1;dx=tx/m;dy=ty/m;if(m<3){dx=0;dy=0;}h.dx=dx;h.dy=dy;}}
       else{dx=h.dx;dy=h.dy;}
+      if(WAR()){const f=fleeDir(h);if(f){dx=f[0];dy=f[1];}}
       const mul=(mode==='easy'?.72:1)*h.spd;dx*=mul;dy*=mul;}
     else{[dx,dy]=inputDir();}
     h.mvx+=(dx-h.mvx)*Math.min(1,dt*6);h.mvy+=(dy-h.mvy)*Math.min(1,dt*6);
@@ -4299,6 +4354,7 @@ let shadowHalf=0;
 const INDS=[];
 function toScreen(x,y,z){_p.set(x,y,z).project(camera);return _p.z>1?null:[(_p.x+1)/2*CW,(1-_p.y)/2*CH];}
 function syncScene(now,dt){
+  syncTrucks(now);
   if(state==='play'&&introT>0)placeIntroCamera();
   else{PITCH=playPitch;camera.aspect=CW/CH;}
   for(const o of objs){if(o.spawnT<1)o.spawnT=Math.min(1,o.spawnT+dt*2.2);if(o.body||o.fall||o.moving||o.spawnT<1||(o.wb&&(o.vx||o.vy))||o.walk||o.panic>0)setInst(o);}
@@ -4402,6 +4458,7 @@ const SKINS={
   shark:{name:'Shark',price:250,lip:'#6f8796',pat:'stripes',p2:'#c9d6de',glow:'#5fc8ff'},
   lava:{name:'Lava',price:250,lip:'#ff5a1f',pat:'swirl',p2:'#a81500',glow:'#ff7a00',emis:'#ff3a00'},
   rainbow:{name:'Rainbow',price:350,lip:'#ffffff',pat:'rainbow',glow:'#ffffff'},
+  whirlpool:{name:'River Whirlpool',price:300,lip:'#1fb39a',pat:'swirl',p2:'#0d4a40',glow:'#5ff0d0'},
   blackhole:{name:'Black hole',price:400,lip:'#1b1035',pat:'stars',p2:'#ffffff',glow:'#9b5cff',emis:'#3a1a7a'},
   gold:{name:'Gold',price:500,lip:'#f5c542',pat:'none',glow:'#ffd23f',metal:1},
   gobble:{name:'Gobble Green',city:'town',lip:'#3cc46b',pat:'dots',p2:'#ffe14d',glow:'#7dff9f'},
@@ -4619,7 +4676,7 @@ const FUN_NAMES=['Chompy','Munchy','Gulpy','Nom Nom','Biggie','Slurpy','Crumbs',
 $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.length)];$('name').value=n.length<9&&Math.random()<.4?n+' '+(2+Math.floor(Math.random()*98)):n;};
 optGroup('modes',v=>mode=v);
 // ---------- ward tiles and the alder portrait (a cartoon in the game's style: their mouth is the hole) ----------
-// the intro card picture: the pothole you play as, with its ward sign
+// the proclamation picture: a pothole with a big red NO sign over it
 function drawPothole(cv,w){const c=cv.getContext('2d'),S=cv.width,k=S/240;c.save();c.scale(k,k);c.clearRect(0,0,240,240);
   const E=(x,y,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();};
   const J=(cx,cy,rx,ry,amt,n,seed,col)=>{c.beginPath();for(let i=0;i<n;i++){const a=i/n*TAU,q=1+(hash(i,seed)-.5)*amt;c.lineTo(cx+Math.cos(a)*rx*q,cy+Math.sin(a)*ry*q);}c.closePath();c.fillStyle=col;c.fill();};
@@ -4628,7 +4685,7 @@ function drawPothole(cv,w){const c=cv.getContext('2d'),S=cv.width,k=S/240;c.save
   c.strokeStyle='#1f2226';c.lineWidth=2.5;c.lineCap='round';for(let i=0;i<8;i++){let a=hash(i,21)*TAU,x=120+Math.cos(a)*86,y=150+Math.sin(a)*72;c.beginPath();c.moveTo(x,y);for(let s=0;s<3;s++){a+=(hash(i*3+s,22)-.5)*1.1;x+=Math.cos(a)*18;y+=Math.sin(a)*18;c.lineTo(x,y);}c.stroke();}
   J(120,145,92,80,.24,30,11,'#30343a');J(120,152,70,56,.15,24,12,'#5c6168');E(120,152,60,48,'#2e2822');E(120,156,44,32,'#1a1714');
   for(let i=0;i<70;i++){const a=hash(i,61)*TAU,d=.86+hash(i,62)*.2,r=2+hash(i,64)*3.2;E(120+Math.cos(a)*60*d,152+Math.sin(a)*48*d,r,r*.75,['#8a8d91','#6b6e72','#a09a90'][i%3]);}
-  c.fillStyle='#e8e6e0';c.fillRect(54,40,6,22);c.fillRect(180,40,6,22);c.drawImage(signCanvas({n:w.n,alder:w.alder}),30,10,180,52);
+  c.strokeStyle='#d0202e';c.lineWidth=16;c.beginPath();c.arc(120,140,92,0,TAU);c.stroke();c.beginPath();c.moveTo(55,75);c.lineTo(185,205);c.stroke();   // NO POTHOLES
   c.restore();}
 // ---------- ward tile pictures: a cartoon of the neighbourhood (drawn here, so no image files) ----------
 function drawWardArt(cv,n){const c=cv.getContext('2d'),S=cv.width/400;c.save();c.scale(S,S);const O='#1d2450';

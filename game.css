@@ -386,3 +386,12 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #wardCard em{font-style:normal;font-size:12.5px;font-weight:700;opacity:.75}
 @keyframes wardIn{from{transform:translate(-50%,-30px) scale(.8);opacity:0}}
 html.bgmode #wardCard{display:none!important}
+
+/* War on Potholes: the 311 complaint meter under the timer */
+#calls{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:4px;white-space:nowrap;
+  background:#fff;border:2px solid #1d2450;border-radius:999px;padding:2px 8px;font-weight:900;font-size:10px;color:#1d2450;box-shadow:0 2px 0 #1d2450}
+#calls.hidden{display:none}
+#calls i{display:block;width:44px;height:8px;border-radius:8px;background:#e6e8ef;overflow:hidden;border:1.5px solid #1d2450}
+#calls b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff7a1a,#e0202e);transition:width .4s}
+#calls em{font-style:normal;color:#e0202e}
+html.bgmode #calls{display:none!important}

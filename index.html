@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=30;
+window.APP_V=31;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=30">
+<link rel="stylesheet" href="./game.css?v=31">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -187,7 +187,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=30"></script>
-<script type="module" src="./game.js?v=30"></script>
+<script src="./vendor/peerjs.min.js?v=31"></script>
+<script type="module" src="./game.js?v=31"></script>
 </body>
 </html>

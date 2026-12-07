@@ -3373,7 +3373,7 @@ function sharedMouthMats(){if(EYE_MAT)return;EYE_MAT=glossy('#ffffff',.18,.6);PU
 const SHARED_MATS=new Set();
 function holeMeshes(h){sharedMouthMats();
   const mask=new THREE.Mesh(maskGeo,maskMat);mask.renderOrder=-2;
-  const tint=h.look?new THREE.Color('#1a1a1c'):h.theme==='blackhole'?new THREE.Color('#000000'):h.theme==='whirl'?new THREE.Color('#0d4a40'):new THREE.Color(h.color).lerp(new THREE.Color('#5a0a22'),.55);
+  const tint=h.look?new THREE.Color('#2e2822'):h.theme==='blackhole'?new THREE.Color('#000000'):h.theme==='whirl'?new THREE.Color('#0d4a40'):new THREE.Color(h.color).lerp(new THREE.Color('#5a0a22'),.55);
   const wellMat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},uTint:{value:tint}},vertexShader:THROAT_VS,fragmentShader:THROAT_FS,side:THREE.BackSide});
   const well=new THREE.Mesh(wellGeo,wellMat);
   const floor=new THREE.Mesh(floorGeo,floorMat);
@@ -3382,7 +3382,7 @@ function holeMeshes(h){sharedMouthMats();
   const lipMat=lk?glossy('#3a3e44',.92,.05):skinLipMat(h.skin,h.color),lipInMat=glossy(lk?'#1c1e21':shade(h.color,-.45),.5,.2);
   const lips=new THREE.Mesh(lipsGeo,lipMat);lips.castShadow=true;
   const lipIn=new THREE.Mesh(lipInGeo,lipInMat);
-  const teeth=lk?new THREE.Mesh(POT_TEETH,glossy('#80858c',.9,.05,{flatShading:true})):new THREE.Mesh(teethGeo,TEETH_MAT);
+  const teeth=new THREE.Mesh(teethGeo,TEETH_MAT);
   const glow=new THREE.Mesh(glowGeo,glowMatFor((SKINS[h.skin]&&SKINS[h.skin].glow)||h.color));glow.renderOrder=1;
   const eyes=new THREE.Group(),lidMat=glossy(shade(h.color,-.08),.35,.35),browMat=glossy(lk?'#16181b':shade(h.color,-.55),.45,.2),irisMat=glossy(lk?'#1b1f24':'#2a2238',.2,.6),E=[];
   for(const side of[-1,1]){const e={side,w:new THREE.Mesh(eyeGeo,EYE_MAT),i:new THREE.Mesh(irisGeo,irisMat),p:new THREE.Mesh(pupilGeo,PUPIL_MAT),g:new THREE.Mesh(pupilGeo,GLINT_MAT),
@@ -3400,14 +3400,8 @@ function holeMeshes(h){sharedMouthMats();
     own:[wellMat,lipMat,lipInMat,glow.material,lidMat,browMat,irisMat,halo&&halo.material].concat(face?face.mats:[])};
 }
 // Ward levels: the player is a pothole, seen from straight above: a jagged ring of broken asphalt round the hole, cracks running
-// out into the street, chunks of busted pavement for teeth, and an orange city sawhorse with the ward and the alder's name.
+// out into the street, gravel round the inside edge, and an orange city sawhorse with the ward and the alder's name. No face.
 // Everything is in units of the hole's radius, in the eyes group; north (-z) is the top.
-const POT_TEETH=(()=>{const parts=[];let k=0;for(let i=0;i<16;i++){const a=i/16*TAU+.12,L=.26+((i*7)%5)*.035,W=.11+((i*3)%4)*.02;
-    if(Math.abs(Math.cos(a))>.93)continue;   // gaps at the corners of the mouth
-    const g=new THREE.ConeGeometry(W,L,3);g.rotateZ(HP);g.scale(1,.55,1);g.rotateY(-a+Math.PI);g.translate(Math.cos(a)*(1.0-L/2+.05),.04,Math.sin(a)*(1.0-L/2+.05));parts.push(g.toNonIndexed());}
-  let n=0;for(const g of parts)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;
-  for(const g of parts){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);o+=g.attributes.position.count;}
-  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));return G;})();
 // the ward bots: everything in units of the hole's radius, lying round the hole in the eyes group
 const DECO_VS=`varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 function themeDeco(th){const g=new THREE.Group(),mats=[],M=(c,r=.5,e=.2,x)=>{const m=glossy(c,r,e);if(x)Object.assign(m,x);mats.push(m);return m;};let tick=null;
@@ -3458,6 +3452,10 @@ function potholeFace(lk){const g=new THREE.Group(),mats=[],M=(c,r=.9,e=.05,x)=>{
       const o=new THREE.Mesh(new THREE.PlaneGeometry(L,.045).rotateX(-HP),crk);o.position.set((x+nx)/2,.015,(z+nz)/2);o.rotation.y=-b;g.add(o);x=nx;z=nz;}}
   const rub=M('#6d7279',.9,.05,{flatShading:true});for(let i=0;i<6;i++){const a=hash(i,31)*TAU,d=1.75+hash(i,32)*.4,o=new THREE.Mesh(new THREE.DodecahedronGeometry(.09+hash(i,33)*.06,0),rub);
     o.position.set(Math.cos(a)*d,.04,-.3+Math.sin(a)*d*1.05);o.scale.y=.5;o.rotation.y=a;g.add(o);}
+  // loose gravel round the inside edge and tumbling down the sides
+  const grv=[M('#8a8d91',.95,.02,{flatShading:true}),M('#6b6e72',.95,.02,{flatShading:true}),M('#a09a90',.95,.02,{flatShading:true})],gg=new THREE.DodecahedronGeometry(1,0);
+  for(let i=0;i<90;i++){const a=hash(i,61)*TAU,inner=i<60,d=inner?.9+hash(i,62)*.2:.97,y=inner?.03:-.08-hash(i,63)*.55,sz=.035+hash(i,64)*.05;
+    const o=new THREE.Mesh(gg,grv[i%3]);o.position.set(Math.cos(a)*d,y,Math.sin(a)*d);o.scale.set(sz,sz*.6,sz*(.8+hash(i,65)*.5));o.rotation.set(hash(i,66)*3,hash(i,67)*3,0);g.add(o);}
   // the city sawhorse just north of the hole: a striped board on two pairs of legs, facing the camera
   const tex=new THREE.CanvasTexture(signCanvas(lk));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;mats.push(tex);
   const sg=new THREE.Group();sg.position.set(0,0,-2.3);g.add(sg);
@@ -3469,7 +3467,7 @@ function disposeHole(h){if(!h.m)return;for(const m of h.m.parts)scene.remove(m);
 function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
   for(const p of m.parts)p.visible=vis;
   if(vis&&h.theme){m.lips.visible=m.lipIn.visible=m.teeth.visible=m.tongue.visible=false;for(const e of m.E)for(const k of['w','i','p','g','l','b'])e[k].visible=false;}   // no face at all: each one is its own thing
-  if(vis&&h.look)m.tongue.visible=m.lips.visible=m.lipIn.visible=false;   // the pothole is just broken asphalt round the hole
+  if(vis&&h.look){m.tongue.visible=m.lips.visible=m.lipIn.visible=m.teeth.visible=false;for(const e of m.E)for(const k of['w','i','p','g','l','b'])e[k].visible=false;}   // the pothole is just broken asphalt and gravel round the hole
   if(!vis){m.el.style.display='none';return;}
   const r=h.r,t=now/1000,c=h.chomp,breath=1+.012*Math.sin(t*2.2+h.x*.01);
   m.mask.position.set(h.x,0,h.y);m.mask.scale.set(r,1,r);
@@ -3773,8 +3771,8 @@ function newGame(){
   if(MP.on)withSeed(MP.seed,newTown);else newTown();holes=[];unlocked=new Set();shake=0;roundNews=[];
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,me.color,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
-  // in a ward you play as its alder: the scoreboard and your label show e.g. L.Robinson (scores still go under your own name)
-  player.realName=player.name;if(city.ward){const p=city.ward.alder.split(' ');player.name=p[0][0]+'.'+p.slice(1).join(' ');}
+  // in a ward you play as its alder: the scoreboard and your label show e.g. Alderman Robinson (scores still go under your own name)
+  player.realName=player.name;if(city.ward){const p=city.ward.alder.split(' ');player.name='Alderman '+p.slice(1).join(' ');}
   player.human=true;player.look=city.ward?{n:city.ward.n,alder:city.ward.alder}:null;player.pid=MP.on?MP.me:'me';player.skin=SAVE.skin;player.trail=SAVE.trail;holes.push(player);
   if(MP.on){for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);h.pid=r.id;h.human=!r.bot;h.skin=SKINS[r.skin]?r.skin:'classic';h.trail=TRAILS[r.trail]?r.trail:'none';if(!own){h.net=true;h.buf=[];}holes.push(h);}}
   else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
@@ -4628,11 +4626,8 @@ function drawPothole(cv,w){const c=cv.getContext('2d'),S=cv.width,k=S/240;c.save
   c.fillStyle='#4a4f55';c.fillRect(0,0,240,240);for(let i=0;i<500;i++){c.fillStyle=hash(i,1)<.5?'rgba(255,255,255,.08)':'rgba(0,0,0,.14)';c.fillRect(hash(i,2)*240,hash(i,3)*240,2,2);}
   c.fillStyle='#f2c230';for(let y=6;y<240;y+=40)c.fillRect(222,y,8,22);
   c.strokeStyle='#1f2226';c.lineWidth=2.5;c.lineCap='round';for(let i=0;i<8;i++){let a=hash(i,21)*TAU,x=120+Math.cos(a)*86,y=150+Math.sin(a)*72;c.beginPath();c.moveTo(x,y);for(let s=0;s<3;s++){a+=(hash(i*3+s,22)-.5)*1.1;x+=Math.cos(a)*18;y+=Math.sin(a)*18;c.lineTo(x,y);}c.stroke();}
-  J(120,145,92,80,.24,30,11,'#30343a');J(120,152,70,56,.15,24,12,'#5c6168');E(120,152,60,48,'#2a0d12');E(120,172,32,16,'#e5677c');
-  for(let i=0;i<16;i++){const a=i/16*TAU+.12;if(Math.abs(Math.cos(a))>.93)continue;const L=17+((i*7)%5)*2.4,W=7+((i*3)%4)*1.4,bx=120+Math.cos(a)*62,by=152+Math.sin(a)*50,tx=120+Math.cos(a)*(62-L),ty=152+Math.sin(a)*(50-L*.8);
-    c.beginPath();c.moveTo(bx-Math.sin(a)*W,by+Math.cos(a)*W);c.lineTo(bx+Math.sin(a)*W,by-Math.cos(a)*W);c.lineTo(tx,ty);c.closePath();c.fillStyle='#80858c';c.fill();c.strokeStyle='#2a2d31';c.lineWidth=2;c.stroke();}
-  for(const sd of[-1,1]){E(120+sd*26,88,15,15,'#1b1f24');E(120+sd*26,88,12,12,'#fff');E(120+sd*26-sd*2,90,6,6,'#1b1f24');E(120+sd*26-sd*4,86,2,2,'#fff');
-    c.strokeStyle='#16181b';c.lineWidth=5;c.beginPath();c.moveTo(120+sd*42,68);c.lineTo(120+sd*14,74);c.stroke();}
+  J(120,145,92,80,.24,30,11,'#30343a');J(120,152,70,56,.15,24,12,'#5c6168');E(120,152,60,48,'#2e2822');E(120,156,44,32,'#1a1714');
+  for(let i=0;i<70;i++){const a=hash(i,61)*TAU,d=.86+hash(i,62)*.2,r=2+hash(i,64)*3.2;E(120+Math.cos(a)*60*d,152+Math.sin(a)*48*d,r,r*.75,['#8a8d91','#6b6e72','#a09a90'][i%3]);}
   c.fillStyle='#e8e6e0';c.fillRect(54,40,6,22);c.fillRect(180,40,6,22);c.drawImage(signCanvas({n:w.n,alder:w.alder}),30,10,180,52);
   c.restore();}
 // ---------- ward tile pictures: a cartoon of the neighbourhood (drawn here, so no image files) ----------

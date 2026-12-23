@@ -5,31 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1d2450">
-<meta name="description" content="Steer a hungry hole through six cities. Start small, swallow bigger objects, and chase the high score.">
-<link rel="icon" href="./img/mascot0.webp" type="image/webp">
-<link rel="icon" href="./img/icon-192.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./img/apple-touch-icon.png">
+<meta name="description" content="Play as an IC Cowboy on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
+<link rel="icon" href="./img/ic-cowboy.webp" type="image/webp">
+<link rel="icon" href="./img/icon-192.png?v=33" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=33">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
-<title>Gobble Town</title>
+<title>Gobble Town · IC Cowboys</title>
 <script>
 // ?bg=1 is the moving city behind the games home page: hide every button and screen.
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=32;
+window.APP_V=33;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=32">
+<link rel="stylesheet" href="./game.css?v=33">
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="labels"></div>
 <div id="topl" class="hud hidden"><div class="pill" id="lvl">Level 1</div><div class="pill" id="score">0 pts</div></div>
 <div id="timer" class="hud pill hidden">2:00</div>
-<div id="calls" class="hidden"><span>📞 311</span><i><b></b></i><em>QUIET</em></div>
+
 <div id="starHud" class="hud pill hidden" style="bottom:96px;left:50%;transform:translateX(-50%);font-size:18px;padding:7px 16px;white-space:nowrap;background:#ffd23f;color:#5a3b00;border-color:#fff3b0;font-weight:900;animation:starp .7s ease-in-out infinite">SUPER STAR 25</div>
 <div id="board" class="hud hidden"></div>
 <button id="mute" class="hidden" aria-label="Sound"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#35546a"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#35546a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></button>
@@ -40,25 +40,26 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   <button class="opt" id="quit" style="margin-top:10px;width:100%">Quit to menu</button></div></div>
 <div id="toast"></div>
 <div id="msg"></div>
-<div id="wardCard" class="hidden"><canvas id="wardFace" width="240" height="240"></canvas><div><small id="wardKick"></small><b id="wardTitle"></b><strong id="wardName"></strong><em id="wardArea"></em></div></div>
+<div id="campusCard" class="hidden"><img src="img/ic.png" alt=""><div><small>LEVEL 1 · NORWOOD PARK</small>IC Cowboys</div></div>
+<div id="campusGuide" hidden><img src="img/ic.png" alt=""><span></span><i aria-hidden="true">➤</i></div>
 <div id="joy"></div><div id="knob"></div>
 
 <div id="menu" class="overlay" data-step="1">
   <div class="mwrap">
     <div class="hero">
-      <div class="mascot" aria-hidden="true"><img id="mimg" src="img/mascot0.webp" alt="" draggable="false"></div>
+      <div class="mascot" aria-hidden="true"><img id="mimg" src="img/ic-cowboy.webp" alt="" draggable="false"></div>
       <h1 class="logo" aria-label="Gobble Town">
         <span class="logo-signature hidden" id="champ" aria-hidden="true"></span>
         <img src="img/logo.webp" alt="" draggable="false">
       </h1>
-      <div class="tag">Swallow the city. Get huge. Be the biggest hole!</div>
+      <div class="tag"><img src="img/ic.png" alt="">IC Cowboys · Norwood Park</div>
       <button class="qmbanner hidden" id="qmBanner"><i class="live"></i><span id="qmBannerT">Players want to play!</span><b>JOIN</b></button>
       <button class="go" id="play" disabled>Loading…</button>
       <button class="friends" id="mpBtn">Play with friends</button>
       <button class="friends chal" id="chalBtn">⭐ Daily challenges <i class="xdot hidden" id="chalDot"></i></button>
       <div class="xrow">
         <div class="coins" id="coinPill" aria-label="Coins"><span class="coin"></span><b id="coinN">0</b></div>
-        <button class="xbtn" id="xSkins">Skins</button>
+        <button class="xbtn" id="xTrails">Trails</button>
         <button class="xbtn" id="xDaily">Daily <i class="xdot hidden" id="xDailyDot"></i></button>
         <button class="xbtn" id="xStick">Stickers</button>
         <button class="xbtn cloudonly xlead" id="xTop">🏆 Leaderboard</button>
@@ -72,13 +73,13 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <h2 class="stitle">Who's playing?</h2>
       <div class="sec" style="margin-top:6px">Your name</div>
       <div class="who">
-        <div class="av"><img id="aimg" src="img/mascot0.webp" alt="" draggable="false"></div>
+        <div class="av"><img id="aimg" src="img/ic-cowboy.webp" alt="" draggable="false"></div>
         <input type="text" id="name" maxlength="12" value="" placeholder="Type your name" autocomplete="off" aria-label="Your name">
         <button class="dice" id="dice" aria-label="Random name"><svg class="ic" style="width:26px;height:26px" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff" stroke="#1d2450" stroke-width="2"/><circle cx="8" cy="8" r="1.7" fill="#1d2450"/><circle cx="16" cy="8" r="1.7" fill="#1d2450"/><circle cx="12" cy="12" r="1.7" fill="#1d2450"/><circle cx="8" cy="16" r="1.7" fill="#1d2450"/><circle cx="16" cy="16" r="1.7" fill="#1d2450"/></svg></button>
       </div>
       <p class="namemsg" id="nameMsg" role="status"></p>
       <div class="namepin hidden" id="namePin"><input id="namePinIn" maxlength="4" placeholder="4-number PIN" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="4-number PIN"></div>
-      <div class="swatches" id="swatches"></div>
+
       <div class="sec">Type of game</div>
       <div class="sub2">Mode</div>
       <div class="opts seg" id="modes">
@@ -99,20 +100,20 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     </div>
     <div class="deck step" id="step3">
       <div class="stephead"><button class="back" id="back3" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><span class="stepn">Step 3 of 3</span></div>
-      <h2 class="stitle">Pick a city to play in</h2>
-      <p class="unl" id="unlHint"></p>
-      <div class="maps" id="maps">
-        <button class="opt mapc" data-v="town"><img src="img/town.webp" alt="" draggable="false"><span>Gobble Town</span></button>
-        <button class="opt mapc" data-v="chicago"><img src="img/chicago.webp" alt="" draggable="false"><span>Chicago</span></button>
-        <button class="opt mapc" data-v="newyork"><img src="img/newyork.webp" alt="" draggable="false"><span>New York</span></button>
-        <button class="opt mapc" data-v="dc"><img src="img/dc.webp" alt="" draggable="false"><span>Washington DC</span></button>
-        <button class="opt mapc" data-v="london"><img src="img/london.webp" alt="" draggable="false"><span>London</span></button>
-        <button class="opt mapc" data-v="tokyo"><img src="img/tokyo.webp" alt="" draggable="false"><span>Tokyo</span></button>
+      <h2 class="stitle">Northwest Side schools</h2>
+      <section class="icLevel">
+        <div class="icView"><img src="img/ic.png" alt="IC"><span>LEVEL 1</span></div>
+        <h3>Immaculate Conception</h3>
+        <b>IC Cowboys · Talcott &amp; Harlem</b>
+        <p>Start small on Talcott. Grow big enough to gobble the school and church!</p>
+      </section>
+      <button class="go" id="go3">Play IC!</button>
+      <div class="nextSchools">
+        <small>COMING LATER</small>
+        <div><img src="img/sj.png" alt="">2 · St. Juliana School</div>
+        <div><img src="img/qas.webp" alt="">3 · Queen of All Saints</div>
       </div>
-      <h3 class="wardh">Chicago Wards <small>play as the alder</small></h3>
-      <p class="unl" id="wardHint"></p>
-      <div class="maps" id="wardMaps"></div>
-      <button class="go" id="go3">OK!</button>
+      <div class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · City of Chicago</div>
     </div>
   </div>
 </div>
@@ -134,7 +135,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <p class="sub" id="mpHint"></p>
       <div class="mplist" id="mpList"></div>
       <label class="mpbots" id="mpBotsL"><input type="checkbox" id="mpBots" checked> Fill open spots with computer players</label>
-      <p class="sub" id="mpSet" style="font-size:13px;margin:6px 0 0">The round uses the city and settings picked on the menu.</p>
+      <p class="sub" id="mpSet" style="font-size:13px;margin:6px 0 0">The round uses the school and settings picked on the menu.</p>
       <button class="go" id="mpStart">START</button>
     </div>
     <p class="mperr" id="mpErr" role="alert"></p>
@@ -158,7 +159,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
 <div id="extras" class="overlay hidden">
   <div class="card xcard">
     <div class="xhead"><div class="coins"><span class="coin"></span><b id="coinN2">0</b></div><button class="opt" id="xClose">Close</button></div>
-    <div class="xtabs" id="xTabs"><button data-t="skins">Skins</button><button data-t="trails">Trails</button><button data-t="daily">Daily</button><button data-t="stickers">Stickers</button><button class="cloudonly" data-t="top">Top</button><button class="cloudonly" data-t="me">Me</button></div>
+    <div class="xtabs" id="xTabs"><button data-t="trails">Trails</button><button data-t="daily">Daily</button><button data-t="stickers">Stickers</button><button class="cloudonly" data-t="top">Top</button><button class="cloudonly" data-t="me">Me</button></div>
     <div id="xBody"></div>
   </div>
 </div>
@@ -169,26 +170,13 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <p class="sub" id="overSub"></p>
     <div id="results"></div>
     <div id="rewardsBox"></div>
-    <button class="go hidden" id="nextCity">NEXT CITY</button>
+
     <button class="go" id="again">PLAY AGAIN</button>
     <button class="opt" id="toMenu" style="margin-top:10px;width:100%">Change settings</button>
   </div>
 </div>
 
-<div id="skinPop" class="overlay hidden">
-  <div class="card skinpop">
-    <div class="big">Congratulations!</div>
-    <p class="xnote">You won a new skin!</p>
-    <div class="spv" id="skinPv"></div>
-    <p class="sub" id="skinName"></p>
-    <button class="go" id="skinEquip">EQUIP IT</button>
-    <button class="opt" id="skinInv" style="margin-top:10px;width:100%">See my skins</button>
-    <button class="opt" id="skinLater" style="margin-top:10px;width:100%">Not now</button>
-    <p class="xnote">Change your skin any time under Skins.</p>
-  </div>
-</div>
-
-<script src="./vendor/peerjs.min.js?v=32"></script>
-<script type="module" src="./game.js?v=32"></script>
+<script src="./vendor/peerjs.min.js?v=33"></script>
+<script type="module" src="./game.js?v=33"></script>
 </body>
 </html>

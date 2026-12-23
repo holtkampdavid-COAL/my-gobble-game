@@ -369,29 +369,24 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu .friends.chal{margin-top:12px;min-height:50px;font-size:19px;background:linear-gradient(180deg,#fff6c9 0%,#ffe27a 100%)}
 #extras{z-index:50}
 
-/* Chicago ward levels */
-#menu .wardh{margin:14px 0 2px;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;font-size:20px;color:#1d2450;text-align:center}
-#menu .wardh small{display:block;font-family:inherit;font-size:13px;opacity:.7}
-#menu .mapc canvas{display:block;width:100%;aspect-ratio:1/.8;object-fit:cover;pointer-events:none}
-#menu .mapc.ward span small{display:block;font-family:system-ui,sans-serif;font-size:11px;font-weight:700;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wardCard{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:12px;
-  width:min(92vw,420px);box-sizing:border-box;padding:10px 14px 10px 10px;background:#fff;border:3px solid #1d2450;border-radius:20px;box-shadow:0 5px 0 #1d2450;
-  color:#1d2450;animation:wardIn .5s cubic-bezier(.2,1.4,.4,1)}
-#wardCard.hidden{display:none}
-#wardCard canvas{width:84px;height:84px;border-radius:14px;border:3px solid #1d2450;flex:0 0 auto}
-#wardCard div{display:flex;flex-direction:column;min-width:0}
-#wardCard small{font-size:13px;font-weight:800;opacity:.7}
-#wardCard b{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;font-size:19px;line-height:1.1}
-#wardCard strong{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;font-size:24px;line-height:1.1;color:#c8102e}
-#wardCard em{font-style:normal;font-size:12.5px;font-weight:700;opacity:.75}
-@keyframes wardIn{from{transform:translate(-50%,-30px) scale(.8);opacity:0}}
-html.bgmode #wardCard{display:none!important}
-
-/* War on Potholes: the 311 complaint meter under the timer */
-#calls{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:4px;white-space:nowrap;
-  background:#fff;border:2px solid #1d2450;border-radius:999px;padding:2px 8px;font-weight:900;font-size:10px;color:#1d2450;box-shadow:0 2px 0 #1d2450}
-#calls.hidden{display:none}
-#calls i{display:block;width:44px;height:8px;border-radius:8px;background:#e6e8ef;overflow:hidden;border:1.5px solid #1d2450}
-#calls b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff7a1a,#e0202e);transition:width .4s}
-#calls em{font-style:normal;color:#e0202e}
-html.bgmode #calls{display:none!important}
+/* Northwest Side school circuit */
+#menu .tag,#campusCard{display:flex;align-items:center;gap:8px}
+#menu .tag img,#campusCard img{width:32px;border-radius:50%;border:2px solid white}
+#campusCard{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#0b3166ee;color:white;padding:8px 16px 8px 10px;border:2px solid white;box-shadow:0 4px 0 #08183280;border-radius:18px;z-index:12;pointer-events:none;font:23px "Lilita One",sans-serif;white-space:nowrap}
+#campusCard.hidden{display:none}
+#campusCard small,.nextSchools small{display:block;font:900 10px system-ui;letter-spacing:1.2px;color:#ffd455}
+.icLevel{border-radius:22px;overflow:hidden;background:#103c79;color:white;text-align:center;padding-bottom:14px;margin:12px 0 0}
+.icView{display:flex;align-items:flex-end;justify-content:space-between;padding:12px;background:linear-gradient(0deg,#103c79,transparent 50%),url('img/ic-campus.webp') center 49% / cover,#3576bf;height:clamp(110px,21vh,210px)}
+.icView img{width:64px;height:64px;border-radius:50%;border:3px solid white;box-shadow:0 3px 7px #06163b77}
+.icView span{font:17px "Lilita One",sans-serif;color:#18295b;background:#ffd23f;padding:5px 12px;border-radius:20px}
+.icLevel h3{font:clamp(22px,6vw,30px) "Lilita One",sans-serif;margin:0 4px 3px}
+.icLevel b{font-size:14px;color:#ffd657}
+.icLevel p{font-size:14px;line-height:1.3;max-width:300px;margin:9px auto 0;padding:0 10px;color:#e1efff}
+.nextSchools{margin:20px 6px 8px;color:#152c5c}
+.nextSchools small{color:#526890}
+.nextSchools div{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;margin:6px 0}
+.nextSchools img{width:30px;height:30px;object-fit:contain}
+.credit,.credit a{font:11px system-ui;color:#445579;text-align:center}
+#campusGuide:not([hidden]){position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#0b3166ed;color:white;padding:5px 10px 5px 5px;border:2px solid white;box-shadow:0 3px 4px #06163b50;border-radius:30px;pointer-events:none;font:15px 'Lilita One',sans-serif;white-space:nowrap;z-index:4}
+#campusGuide img{width:26px;border:1px solid white;border-radius:50%}
+#campusGuide i{color:#ffda49;font:18px sans-serif}

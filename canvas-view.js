@@ -103,6 +103,7 @@ export class CanvasView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha:false });
     this.sprites = new Map();
+    this.cowboy=new Image();this.cowboy.src='./img/ic-cowboy.webp';
     this.mascots = Array.from({length:7}, (_,i) => {
       const img = new Image(); img.src = './img/mascot'+i+'.webp'; return img;
     });
@@ -170,8 +171,9 @@ export class CanvasView {
       const {o,hole,p}=item;
       if (hole) {
         const radius=hole.r*p.scale;
-        const image=this.mascots[Math.max(0,colors.indexOf(hole.color))];
-        if (image.naturalWidth) ctx.drawImage(image,p.x-radius*1.1,p.y-radius*1.24,radius*2.2,radius*1.94);
+        const image=hole.human?this.cowboy:this.mascots[Math.max(0,colors.indexOf(hole.color))];
+        if (hole.human&&image.naturalWidth) ctx.drawImage(image,p.x-radius*1.14,p.y-radius*1.67,radius*2.28,radius*2.42);
+        else if (image.naturalWidth) ctx.drawImage(image,p.x-radius*1.1,p.y-radius*1.24,radius*2.2,radius*1.94);
         continue;
       }
       if (item.star) {

@@ -1,6 +1,10 @@
 # Gobble Town
 
-Steer a hungry hole through six cities, swallow everything, and grow.
+Play as the IC Cowboy in Norwood Park. Start on Talcott Avenue and follow the IC arrow back to the school and church as you grow. The sticker book tracks seven neighborhood landmarks. St. Juliana and Queen of All Saints are listed as future levels.
+
+![The IC campus in Gobble Town](img/ic-campus.webp)
+
+[Map data and attribution](MAP-SOURCES.md)
 
 ## Running it
 
@@ -11,7 +15,7 @@ It's plain web files with no build step. Serve the folder with any web server an
 1. Everyone opens the game on their phone. Any Wi-Fi or cell network works.
 2. One person taps **Play with friends → Host a game**. Friends scan the QR code, tap **Send invite link**, or type the 4-letter code.
 3. Everyone else taps **Play with friends**, types the code and taps **Join**.
-4. The host picks the city and settings on the menu, then taps **Start**.
+4. The host picks the round settings on the menu, then taps **Start**.
 
 Phones connect directly to each other over WebRTC when they can. Phones on different networks (for example two cell plans) go through free relay (TURN) servers instead: PeerJS's own and Open Relay's. The free PeerJS service (`0.peerjs.com`) is used so phones can find each other by code. The game must be served over HTTPS (for example GitHub Pages) for phones to connect.
 

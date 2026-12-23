@@ -1,14 +1,14 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=34';
+import { CanvasView, paintRoads } from './canvas-view.js?v=35';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=34';
-import { Cloud } from './cloud.js?v=34';
-import qrcode from './vendor/qrcode.mjs?v=34';
-import {streets, rail, parks, sites} from './ic-geo.js?v=34';
-import {campus, cowboyHat, paintCampus, landmarks, parking, field} from './ic-campus.js?v=34';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=35';
+import { Cloud } from './cloud.js?v=35';
+import qrcode from './vendor/qrcode.mjs?v=35';
+import {streets, rail, parks, sites} from './ic-geo.js?v=35';
+import {campus, cowboyHat, paintCampus, landmarks, parking, field} from './ic-campus.js?v=35';
 
 import {places, models, stickers, campusGreens,
-  recreation, equipment, paintParks, railService} from './norwood.js?v=34';
+  recreation, equipment, paintParks, railService} from './norwood.js?v=35';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3437,7 +3437,7 @@ function endGame(){
   const medal=['1st','2nd','3rd'];
   $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
   let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
-  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)}).then(()=>showChamp());
+  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)});
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   if(!MP.on&&pos===1)beatCity(cityId);
@@ -4027,14 +4027,10 @@ function cloudApply(p){if(!p||!p.save)return;
   try{showBest();updCoins();softRender();}catch(e){}}
 // redraw the open Trails/Me screen after a sync, but never while someone is typing a name or PIN there
 function softRender(){if($('extras').classList.contains('hidden'))return;if([...$('xBody').querySelectorAll('input')].some(i=>i.value&&i.id!=='meName'))return;renderExtras();}
-// The player at the top of the Gobble Score board gives the game its name: "Zed's Gobble Town".
-function showChamp(){if(!Cloud.on)return;Cloud.top().catch(()=>{});Cloud.leaders().then(L=>{const c=L.champion,el=$('champ');
-  if(!c){el.classList.add('hidden');document.title='Gobble Town';return;}
-  const t=c.name+'\u2019s';el.textContent=t;el.classList.toggle('long',t.length>8);el.classList.remove('hidden');
-  document.title=c.name+'\u2019s Gobble Town';$('menu').querySelector('.logo').setAttribute('aria-label',document.title);}).catch(()=>{});}
-// Keep the leader's name and the boards live: someone playing next to you sees their name take over within seconds.
-setInterval(()=>{if(!Cloud.on||document.hidden||state==='play')return;showChamp();
-  if(!$('extras').classList.contains('hidden')&&xTab==='top')Promise.all([Cloud.leaders(),Cloud.top()]).then(()=>{if(xTab==='top')renderExtras();}).catch(()=>{});},5000);
+// Refresh scores only while the leaderboard is visible.
+setInterval(()=>{
+  if(Cloud.on&&!document.hidden&&state!=='play'&&xTab==='top'&&!$('extras').classList.contains('hidden'))renderExtras();
+},5000);
 // The name typed on the start screen is the player's name on the champions board: no sign-up, no extra step.
 let nameT=0;
 // Step 2 asks for a name and a 4-number PIN (only with the home server). The PIN brings that name, with its progress, to any device.
@@ -4045,12 +4041,12 @@ const NAME={state:'',name:''};
 function namePinUI(show,kind){$('namePin').classList.toggle('hidden',!show);const i=$('namePinIn');
   if(kind==='new'){i.placeholder='Make up 4 numbers';i.type='tel';}else if(kind==='taken'){i.placeholder='Your PIN';i.type='password';}}
 function nameSay(t,cls){const el=$('nameMsg');el.className='namemsg'+(cls?' '+cls:'');el.textContent=t;}
-function playingAs(P){return P.rank===1&&P.total>500?'✓ You are #1! The game is named after you.':P.rank?'✓ Playing as '+P.claimed+' (#'+P.rank+' on the champions board).':'✓ Playing as '+P.claimed+'.';}
+function playingAs(P){return P.rank===1?'✓ You are #1 on the champions board!':P.rank?'✓ Playing as '+P.claimed+' (#'+P.rank+' on the champions board).':'✓ Playing as '+P.claimed+'.';}
 function checkName(){const n=$('name').value.trim();
   if(!Cloud.on)return Promise.resolve();
   if(!nameOk()){NAME.state='';namePinUI(false);nameSay('Your name goes on the champions board.');return Promise.resolve();}
   return Cloud.setName(n,'',true).then(P=>{if($('name').value.trim()!==n)return;NAME.name=n;
-      if(P.status==='mine'&&P.mineHasPin){NAME.state='ok';namePinUI(false);nameSay(playingAs(P),'ok');showChamp();return;}
+      if(P.status==='mine'&&P.mineHasPin){NAME.state='ok';namePinUI(false);nameSay(playingAs(P),'ok');return;}
       NAME.state='new';namePinUI(true,'new');nameSay('New player! Make up any 4 numbers for your PIN and remember them. It’s your passcode to play as '+n+' on any phone and in every game.','ok');})
     .catch(e=>{if($('name').value.trim()!==n)return;const d=e.data||{};NAME.name=n;
       NAME.state=d.taken?(d.hasPin?'taken':'blocked'):'bad';namePinUI(NAME.state==='taken','taken');
@@ -4074,7 +4070,7 @@ async function nameReady(quiet){if(!nameOk())return false;if(!Cloud.on)return tr
 $('namePinIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('next2').click();});
 $('name').addEventListener('input',()=>boardName());
 $('dice').addEventListener('click',()=>boardName(true));
-if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');showChamp();boardName(true);$('mpBtn').textContent='Multiplayer';qmBanner();
+if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer('peerjs');boardName(true);$('mpBtn').textContent='Multiplayer';qmBanner();
   document.body.classList.add('cloud');cloudApply(p);});
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
@@ -4133,13 +4129,13 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
   if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best IC rounds without a points boost.</p><div id="xCities">Loading…</div>';
     const champs=L=>{const el=$('xChamps');if(!el)return;const P=L.points;
       el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
-        <div class="how2">#1 gets the game named after them (once they pass 500 points). Points: school won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;};
+        <div class="how2">School won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;};
     const cities=t=>{const el=$('xCities');if(!el)return;el.innerHTML=CITY_ORDER.map(c=>{const L=t[c]||[];return `<div class="xtop"><b>${esc(CITIES[c].name)}</b>${L.length?'<ol>'+L.map(r=>`<li><span>${esc(r.name)}</span><span>${r.score}</span></li>`).join('')+'</ol>':'<small>No scores yet. Be the first!</small>'}</div>`;}).join('');};
     queueMicrotask(()=>{if(Cloud.lastLeaders)champs(Cloud.lastLeaders);if(Cloud.lastTop)cities(Cloud.lastTop);});   // show the last copy at once
     Cloud.leaders().then(champs).catch(()=>{});
     Cloud.top().then(cities).catch(()=>{const el=$('xCities');if(el&&!Cloud.lastTop)el.textContent='Could not load scores right now.';});}
   if(xTab==='me'){const P=Cloud.player||{},nm=esc(($('name').value||'').trim().slice(0,12));
-    h=`<div class="xme"><b>Your Gobble Score</b><span class="total">${(P.total||0).toLocaleString()}</span><small>${P.rank?(P.rank===1?(P.total>500?'You are #1! The game is named after you.':'You are #1! Get past 500 points and the game is named after you.'):'You are #'+P.rank+' on the champions board.'):'Play a round to get on the champions board. #1 gets the game named after them!'}</small></div>`+
+    h=`<div class="xme"><b>Your Gobble Score</b><span class="total">${(P.total||0).toLocaleString()}</span><small>${P.rank?(P.rank===1?'You are #1 on the champions board!':'You are #'+P.rank+' on the champions board.'):'Play a round to get on the champions board.'}</small></div>`+
       `<p class="xnote">${P.games?'You have played '+P.games+' round'+(P.games===1?'':'s')+(P.minutes?' ('+P.minutes+' min)':'')+' and won '+(P.wins||0)+'. ':''}This phone saves your coins, school progress and stickers on the Gobble Town server automatically.</p>`+
       (P.claimed&&P.hasPin?`<div class="xme"><b>Saved as ${esc(P.claimed)}</b><small>On another phone, open Me, tap “I played before”, and type ${esc(P.claimed)} and your PIN.</small></div>`
         :`<div class="xme"><b>Playing on another phone too?</b><small>${P.claimed?'Your progress is saved as '+esc(P.claimed)+'. ':''}Add a 4-number PIN to bring it to another phone.</small>
@@ -4225,7 +4221,7 @@ $('back3').onclick=()=>menuStep(2);
 $('go3').onclick=async()=>{if(selectedSchool!=='ic')return;if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
-$('toMenu').onclick=()=>{updCoins();showChamp();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
+$('toMenu').onclick=()=>{updCoins();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
   for(const h of holes)disposeHole(h);holes=[];clearPopups();showBest();menuBackdrop();};
 function setPause(p){if(state!=='play')return;if(paused&&!p)last=performance.now();paused=p&&!MP.on;$('restart').classList.toggle('hidden',MP.on);$('pausem').classList.toggle('hidden',!p);touch=null;for(const k in keys)keys[k]=false;}
 $('pause').onclick=()=>setPause(true);$('resume').onclick=()=>setPause(false);

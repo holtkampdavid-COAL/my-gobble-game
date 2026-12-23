@@ -100,10 +100,39 @@
     background:radial-gradient(120% 70% at 50% 8%,rgba(255,214,120,.0),rgba(18,26,58,.0) 40%),linear-gradient(180deg,rgba(16,24,56,.55) 0%,rgba(16,24,56,.05) 34%,rgba(16,24,56,.25) 60%,rgba(16,24,56,.72) 100%);
     font-family:"Nunito",ui-rounded,system-ui,sans-serif;overflow:auto}
   #menu .mwrap{width:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
-  #menu .hero{display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
-  #menu .mascot{width:150px;height:150px;margin-bottom:-26px;filter:drop-shadow(0 8px 10px rgba(10,16,40,.35));animation:mbob 2.4s ease-in-out infinite;z-index:1}
+  #menu .hero{--title-width:min(87vw,43svh,352px);display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
+  /* The crests follow a semicircle around the Cowboy. Size the whole group with the wordmark. */
+  #menu .school-arch{position:relative;width:var(--title-width);aspect-ratio:1.88;flex:none;pointer-events:none}
+  .school-arch .bubble{
+    position:absolute;display:grid;place-items:center;width:24%;aspect-ratio:1;
+    background:radial-gradient(circle at 38% 16%,#fff 2%,var(--rim) 42%,var(--edge) 88%);
+    border:clamp(3px,.95vw,5px) solid #111943;border-radius:50%;
+    box-shadow:inset 0 3px 0 #fff9,inset 0 -4px 0 #12164042,0 3px 0 #111943,0 7px 9px #08163b66;
+    transform:rotate(var(--tilt));
+  }
+  .school-arch .bubble img{width:84%;border-radius:50%;box-shadow:0 0 0 2px #fff,0 3px 1px #10194299}
+  .school-arch .ic-school{left:0;top:49%;--rim:#54dfff;--edge:#1774ed;--tilt:-16deg}
+  .school-arch .sj{left:22%;top:2%;--rim:#92ff96;--edge:#04a769;--tilt:-7deg}
+  .school-arch .qas{right:22%;top:2%;--rim:#ffea48;--edge:#ff8b08;--tilt:7deg}
+  .school-arch .qas img{background:#124594;object-fit:cover;object-position:center 46%;aspect-ratio:1;clip-path:circle(50%);transform:scale(1.05)}
+  .school-arch .smow{right:0;top:49%;--rim:#c0ecff;--edge:#458ff7;--tilt:16deg}
+  .school-arch .bubble::after{
+    content:"";position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(ellipse 14% 7% at 40% 11%,#fff 55%,transparent 72%),
+      radial-gradient(circle at 22% 24%,#fff 3%,transparent 5%),
+      linear-gradient(150deg,#fff7,transparent 49%);
+    transform:rotate(-17deg);box-shadow:inset 1px 4px 4px #fff6,inset -1px -5px 3px #13194733;
+  }
+  .school-arch::before,.school-arch::after{
+    content:"";position:absolute;top:18%;left:7%;width:7%;aspect-ratio:1;
+    background:#fff379;clip-path:polygon(50% 0,63% 35%,100% 50%,63% 65%,50% 100%,37% 65%,0 50%,37% 35%);
+    animation:twinkle 2.4s ease-in-out infinite;
+  }
+  .school-arch::after{left:auto;right:7%;animation-delay:-1.2s}
+  @keyframes twinkle{50%{transform:scale(.65) rotate(15deg);background:white}}
+  #menu .mascot{position:absolute;width:40%;left:30%;bottom:-12%;aspect-ratio:1;filter:drop-shadow(0 8px 10px rgba(10,16,40,.35));animation:mbob 2.4s ease-in-out infinite;z-index:1}
   #menu .mascot img{width:100%;height:100%;display:block;transform-origin:50% 90%;animation:chomp 1.6s ease-in-out infinite}
-  #menu .logo img{display:block;width:min(330px,86vw);height:auto;filter:drop-shadow(0 8px 14px rgba(8,12,40,.45))}
+  #menu .logo img{display:block;width:var(--title-width);height:auto;filter:drop-shadow(0 8px 14px rgba(8,12,40,.45))}
   #menu .av img{width:40px;height:40px;display:block}
   #menu .jaw{transform-origin:100px 98px;animation:chomp 1.2s ease-in-out infinite}
   #menu .pup{animation:look 5s ease-in-out infinite}
@@ -111,28 +140,6 @@
   @keyframes chomp{0%,62%,100%{transform:scale(1,1)}70%{transform:scale(1.07,.84)}80%{transform:scale(.96,1.07)}90%{transform:scale(1.02,.98)}}
   @keyframes look{0%,40%,100%{transform:translate(0,0)}50%,80%{transform:translate(-6px,1px)}}
   #menu .logo{margin:0;line-height:.86;font-family:"Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif;font-weight:400;letter-spacing:1px;transform:rotate(-3deg);display:flex;position:relative;z-index:2;max-width:100%;flex-direction:column;align-items:center}
-  #menu .logo-signature {
-    position: absolute;
-    z-index: 1;
-    top: 3%;
-    left: 3%;
-    width: auto;
-    height: auto;
-    background: none;
-    color: #fffaf0;
-    font-size: clamp(1.75rem, 9vw, 2.25rem);
-    line-height: 1;
-    letter-spacing: 0;
-    transform: translateY(-55%) rotate(-12deg) skewX(-7deg);
-    -webkit-text-stroke: .14em #1d2450;
-    paint-order: stroke fill;
-    text-shadow: 0 .10em 0 #1d2450;
-    white-space: nowrap;
-  }
-  #menu .logo-signature.long{font-size:clamp(1.3rem,6.5vw,1.7rem)}
-  #menu .l1{font-size:min(66px,17vw);color:#ffd23f}
-  #menu .l2{font-size:min(58px,15vw);color:#fff;margin-top:2px}
-  #menu .l2:first-letter{color:var(--hc)}
   #menu .tag{margin:14px 0 2px;background:#1d2450;color:#fff;font-weight:800;font-size:13.5px;padding:6px 14px;border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
   #menu .go{margin-top:16px;width:min(100%,340px);border:4px solid #1d2450;border-radius:22px;padding:13px 14px 15px;font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;font-size:34px;letter-spacing:2px;
     color:#fff;-webkit-text-stroke:2px #1d2450;paint-order:stroke fill;text-shadow:0 3px 0 #1d2450;background:linear-gradient(180deg,#5ff0a0 0%,#22c46e 55%,#12a35a 100%);
@@ -185,8 +192,7 @@
   @media (min-width:860px){
     #menu .mwrap{max-width:980px;flex-direction:row;align-items:center;gap:36px;min-height:100%}
     #menu .hero{flex:1}#menu .deck{flex:0 0 440px;max-height:calc(100vh - 36px);overflow:auto;scrollbar-width:thin}
-    #menu .mascot{width:230px;height:230px;margin-bottom:-40px}#menu .logo img{width:480px}
-    #menu .logo-signature{font-size:3rem}#menu .logo-signature.long{font-size:2.3rem}
+    #menu .hero{--title-width:min(53vw,calc(100svh - 462px),480px)}
     #menu .maps{grid-template-columns:repeat(3,1fr)}
   }
 
@@ -202,7 +208,7 @@
 }
 #menu .swatches button { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) {
-  #menu *, #menu *::after { animation: none !important; }
+  #menu *, #menu *::before, #menu *::after { animation: none !important; }
 }
 
 
@@ -395,3 +401,14 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #campusGuide:not([hidden]){position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#0b3166ed;color:white;padding:5px 10px 5px 5px;border:2px solid white;box-shadow:0 3px 4px #06163b50;border-radius:30px;pointer-events:none;font:15px 'Lilita One',sans-serif;white-space:nowrap;z-index:4}
 #campusGuide img{width:26px;border:1px solid white;border-radius:50%}
 #campusGuide i{color:#ffda49;font:18px sans-serif}
+
+/* Short screens leave space for two rows of rewards and the leaderboard. */
+@media (max-height:780px){
+  #menu .hero{--title-width:min(87vw,clamp(208px,calc(100svh - 395px),370px))}
+  #menu .tag{margin:6px 0 0;padding:3px 10px}
+  #menu .tag img{width:25px;height:25px}
+  #menu #play{margin-top:10px;padding:6px 14px 8px;font-size:30px}
+  #menu .hero .friends{margin-top:11px;padding:6px 12px;min-height:46px;font-size:18px}
+  #menu .xrow{gap:6px;margin-top:10px}
+  #menu .xbtn{padding:5px 8px;font-size:14px}
+}

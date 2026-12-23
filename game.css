@@ -302,10 +302,11 @@
 .dch .bar i{display:block;height:100%;background:linear-gradient(90deg,#5ff0a0,#22c46e)}
 .dch small{float:right;color:#a86b00}
 .xnote{font-weight:800;color:#4a5170;font-size:14px;margin:4px 2px 10px}
-.stk{border:3px dashed #b9b4a6;border-radius:14px;padding:10px 4px;text-align:center;font-weight:900;font-size:12px;color:#9a9fb0;background:#f6f3ea;min-height:58px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.stk{overflow-wrap:anywhere;border:3px dashed #b9b4a6;border-radius:14px;padding:10px 4px;text-align:center;font-weight:900;font-size:12px;color:#565e78;background:#f6f3ea;min-height:58px;display:flex;flex-direction:column;justify-content:center;gap:3px}
 .stk.got{border:3px solid #1d2450;background:linear-gradient(160deg,#fff4c2,#ffd23f);color:#1d2450;box-shadow:0 3px 0 #1d2450;transform:rotate(-2deg)}
 .stk.got:nth-child(2n){transform:rotate(2deg)}
-.stk b{font-size:20px}
+.stk b{font-size:23px}
+.stk:not(.got) b{filter:grayscale(1);opacity:.64}
 #rewardsBox{margin:10px 0 4px;text-align:center}
 #rewardsBox .rwstars{font-size:34px;color:#ffb800;letter-spacing:4px;line-height:1;text-shadow:0 2px 0 #1d2450}
 #rewardsBox .rwcoins{font-weight:900;font-size:18px;color:#1d2450;margin-top:4px}
@@ -374,18 +375,22 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu .tag img,#campusCard img{width:32px;border-radius:50%;border:2px solid white}
 #campusCard{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#0b3166ee;color:white;padding:8px 16px 8px 10px;border:2px solid white;box-shadow:0 4px 0 #08183280;border-radius:18px;z-index:12;pointer-events:none;font:23px "Lilita One",sans-serif;white-space:nowrap}
 #campusCard.hidden{display:none}
-#campusCard small,.nextSchools small{display:block;font:900 10px system-ui;letter-spacing:1.2px;color:#ffd455}
-.icLevel{border-radius:22px;overflow:hidden;background:#103c79;color:white;text-align:center;padding-bottom:14px;margin:12px 0 0}
-.icView{display:flex;align-items:flex-end;justify-content:space-between;padding:12px;background:linear-gradient(0deg,#103c79,transparent 50%),url('img/ic-campus.webp') center 49% / cover,#3576bf;height:clamp(110px,21vh,210px)}
-.icView img{width:64px;height:64px;border-radius:50%;border:3px solid white;box-shadow:0 3px 7px #06163b77}
-.icView span{font:17px "Lilita One",sans-serif;color:#18295b;background:#ffd23f;padding:5px 12px;border-radius:20px}
-.icLevel h3{font:clamp(22px,6vw,30px) "Lilita One",sans-serif;margin:0 4px 3px}
-.icLevel b{font-size:14px;color:#ffd657}
-.icLevel p{font-size:14px;line-height:1.3;max-width:300px;margin:9px auto 0;padding:0 10px;color:#e1efff}
-.nextSchools{margin:20px 6px 8px;color:#152c5c}
-.nextSchools small{color:#526890}
-.nextSchools div{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;margin:6px 0}
-.nextSchools img{width:30px;height:30px;object-fit:contain}
+#campusCard small{display:block;font:900 10px system-ui;letter-spacing:1.2px;color:#ffd455}
+#menu #schoolMaps{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+#schoolMaps .mapc{display:flex;flex-direction:column;align-items:stretch;justify-content:start;min-width:0}
+#menu #schoolMaps .mapc img:not(.badge){height:clamp(70px,14vh,145px);width:100%;object-fit:contain;padding:6px;background:#d5efe2}
+#menu #schoolMaps [data-school="ic"] img:first-child{object-fit:cover;padding:0}
+#menu #schoolMaps [data-school="queens"] img{background:#d5e7ff}
+#menu #schoolMaps [data-school="smow"] img{background:#ccdeee}
+#menu #schoolMaps img.badge{position:absolute;width:40px;height:40px;left:6px;top:6px;border:2px solid white;border-radius:50%}
+#menu #schoolMaps .mapc span{font-size:clamp(14px,3.9vw,18px);white-space:normal;padding:4px 2px 0;line-height:1.05;flex:1}
+#menu #schoolMaps small{font:bold 11px system-ui;color:#415371;padding:3px 1px 6px}
+#menu #schoolMaps .on small{color:#162448}
+#schoolInfo{text-align:center;font-size:14px;font-weight:750;color:#243859;margin:12px auto 0;max-width:345px;line-height:1.25}
+#menu #go3{margin:10px auto 14px}
+#placeNames{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#placeNames div{position:absolute;left:0;top:0;white-space:nowrap;border:2px solid white;background:#0a4d49ed;color:white;border-radius:7px;box-shadow:0 2px 4px #1116;padding:3px 7px;font:14px 'Lilita One',sans-serif}
+#placeNames div:after{content:'';position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border-top:6px solid white;border-left:6px solid transparent;border-right:6px solid transparent}
 .credit,.credit a{font:11px system-ui;color:#445579;text-align:center}
 #campusGuide:not([hidden]){position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#0b3166ed;color:white;padding:5px 10px 5px 5px;border:2px solid white;box-shadow:0 3px 4px #06163b50;border-radius:30px;pointer-events:none;font:15px 'Lilita One',sans-serif;white-space:nowrap;z-index:4}
 #campusGuide img{width:26px;border:1px solid white;border-radius:50%}

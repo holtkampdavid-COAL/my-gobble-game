@@ -1,6 +1,6 @@
 # Gobble Town
 
-Play as the IC Cowboy in Norwood Park. Start on Talcott Avenue and follow the IC arrow back to the school and church as you grow. The sticker book tracks seven neighborhood landmarks. St. Juliana and Queen of All Saints are listed as future levels.
+Play as the IC Cowboy in Norwood Park. Start on Talcott Avenue and follow the IC arrow back to the school and church as you grow. The sticker book tracks 31 landmarks, including the moving Metra train. The school picker also previews St. Juliana, Queen of All Saints and St. Mary of the Woods. No wins are needed to choose a school.
 
 ![The IC campus in Gobble Town](img/ic-campus.webp)
 

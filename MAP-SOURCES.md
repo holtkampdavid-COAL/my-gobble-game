@@ -10,6 +10,6 @@ The game uses a local map with north up, east to the right and 1.73 game units p
 
 ## Art and scale
 
-The models in [ic-campus.js](ic-campus.js) interpret the school wings, church, gym, annex and station. The campus view is rendered from the game. Houses use a selection of neighborhood models placed using city data. Roofs, facades, road widths, parking stripes, play equipment and building heights are artistic approximations for gameplay.
+The models in [ic-campus.js](ic-campus.js) interpret the school wings, church, gym and annex. The neighborhood module [norwood.js](norwood.js) adds the train, station, parks, businesses and other local landmarks. The Circle and school grounds are adjusted by hand to leave room for larger homes, wider streets and open playing fields. The campus view is rendered from the game. Houses use a selection of neighborhood models placed using city data. Roofs, facades, road widths, parking stripes, play equipment and building heights are artistic approximations for gameplay.
 
-The school marks come from [Immaculate Conception](https://www.icchicago.org/custom/images/logo.png), [St. Juliana](https://www.stjuliana.org/pics/sjs_logo_color.png) and [Queen of All Saints](https://www.qas-school.org/). They belong to their respective owners. This independent game is not affiliated with the schools.
+The school marks come from [Immaculate Conception](https://www.icchicago.org/custom/images/logo.png), [St. Juliana](https://www.stjuliana.org/pics/sjs_logo_color.png), [Queen of All Saints](https://www.qas-school.org/) and [St. Mary of the Woods](https://www.smowschool.org/pics/header_logo.png). They belong to their respective owners. This independent game is not affiliated with the schools.

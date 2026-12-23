@@ -5,7 +5,7 @@ const front=Math.PI-.552;
 export const landmarks=[
   ['icSchool',1147,2852,front],['icChurch',1359,2995,front],
   ['icGym',1060,2798,front],['icAnnex',1223,2924,front],
-  ['hospital',408,2622,front],['school',3650,3253,.33],['depot',2612,1815,-.69]
+  ['hospital',408,2622,front],['school',3650,3253,.33]
 ];
 export const parking=[1262,2903,130,78,front],field=[1199,3035,140,120,0];
 const brick='#a34d35', dark='#743d32', stone='#ffe2b2', trim='#fff3da', roof='#c7cbd0',
@@ -107,12 +107,6 @@ export const campus={
     p.cyl(1.3,2,3,12,gold,-6,48,32);
     cross(p,50,32,-6);
   },
-  depot(p){
-    wing(p,58,22,14,0,0);
-    for(const z of [-11,11])windowRow(p,0,4,z,6);
-    for(const sign of [-1,1])p.box(64,3,18,'#425b59',0,17,sign*8,0,sign*.4);
-    p.box(25,5,1,navy,0,11,12);
-  }
 };
 export function paintCampus(g){
   const [x,y,w,d,yaw]=parking;

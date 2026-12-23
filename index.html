@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#1d2450">
 <meta name="description" content="Play as an IC Cowboy on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
 <link rel="icon" href="./img/ic-cowboy.webp" type="image/webp">
-<link rel="icon" href="./img/icon-192.png?v=33" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=33">
+<link rel="icon" href="./img/icon-192.png?v=34" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=34">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
 <title>Gobble Town · IC Cowboys</title>
@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=33;
+window.APP_V=34;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=33">
+<link rel="stylesheet" href="./game.css?v=34">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -40,7 +40,8 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   <button class="opt" id="quit" style="margin-top:10px;width:100%">Quit to menu</button></div></div>
 <div id="toast"></div>
 <div id="msg"></div>
-<div id="campusCard" class="hidden"><img src="img/ic.png" alt=""><div><small>LEVEL 1 · NORWOOD PARK</small>IC Cowboys</div></div>
+<div id="campusCard" class="hidden"><img src="img/ic.png" alt=""><div><small>NORWOOD PARK</small>IC Cowboys</div></div>
+<div id="placeNames" aria-hidden="true"></div>
 <div id="campusGuide" hidden><img src="img/ic.png" alt=""><span></span><i aria-hidden="true">➤</i></div>
 <div id="joy"></div><div id="knob"></div>
 
@@ -100,19 +101,24 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     </div>
     <div class="deck step" id="step3">
       <div class="stephead"><button class="back" id="back3" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><span class="stepn">Step 3 of 3</span></div>
-      <h2 class="stitle">Northwest Side schools</h2>
-      <section class="icLevel">
-        <div class="icView"><img src="img/ic.png" alt="IC"><span>LEVEL 1</span></div>
-        <h3>Immaculate Conception</h3>
-        <b>IC Cowboys · Talcott &amp; Harlem</b>
-        <p>Start small on Talcott. Grow big enough to gobble the school and church!</p>
-      </section>
-      <button class="go" id="go3">Play IC!</button>
-      <div class="nextSchools">
-        <small>COMING LATER</small>
-        <div><img src="img/sj.png" alt="">2 · St. Juliana School</div>
-        <div><img src="img/qas.webp" alt="">3 · Queen of All Saints</div>
+      <h2 class="stitle">Pick a school area</h2>
+      <div class="maps" id="schoolMaps" role="group" aria-label="School areas">
+        <button class="opt mapc on" data-school="ic" aria-pressed="true">
+          <img src="img/ic-campus.webp?v=34" alt=""><img class="badge" src="img/ic.png" alt="IC">
+          <span>Immaculate Conception</span><small>Norwood Park</small>
+        </button>
+        <button class="opt mapc" data-school="juliana" aria-pressed="false">
+          <img src="img/sj.png" alt=""><span>St. Juliana</span><small>Coming soon</small>
+        </button>
+        <button class="opt mapc" data-school="queens" aria-pressed="false">
+          <img src="img/qas.webp" alt=""><span>Queen of All Saints</span><small>Coming soon</small>
+        </button>
+        <button class="opt mapc" data-school="smow" aria-pressed="false">
+          <img src="img/smow.png" alt=""><span>St. Mary of the Woods</span><small>SMOW · Coming soon</small>
+        </button>
       </div>
+      <p id="schoolInfo" aria-live="polite"></p>
+      <button class="go" id="go3">Play IC!</button>
       <div class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · City of Chicago</div>
     </div>
   </div>
@@ -176,7 +182,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=33"></script>
-<script type="module" src="./game.js?v=33"></script>
+<script src="./vendor/peerjs.min.js?v=34"></script>
+<script type="module" src="./game.js?v=34"></script>
 </body>
 </html>

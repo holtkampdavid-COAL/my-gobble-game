@@ -1,11 +1,14 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=33';
+import { CanvasView, paintRoads } from './canvas-view.js?v=34';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=33';
-import { Cloud } from './cloud.js?v=33';
-import qrcode from './vendor/qrcode.mjs?v=33';
-import {streets, rail, parks, sites} from './ic-geo.js?v=33';
-import {campus, cowboyHat, paintCampus, landmarks, parking, field} from './ic-campus.js?v=33';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=34';
+import { Cloud } from './cloud.js?v=34';
+import qrcode from './vendor/qrcode.mjs?v=34';
+import {streets, rail, parks, sites} from './ic-geo.js?v=34';
+import {campus, cowboyHat, paintCampus, landmarks, parking, field} from './ic-campus.js?v=34';
+
+import {places, models, stickers, campusGreens,
+  recreation, equipment, paintParks, railService} from './norwood.js?v=34';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -61,11 +64,13 @@ const T={
 Object.assign(T,{
   icSchool:{w:104,d:67,h:49,pts:40},icChurch:{w:68,d:106,h:64,pts:55},
   icGym:{w:54,d:65,h:30,pts:12},icAnnex:{w:52,d:37,h:24,pts:10},
-  depot:{w:58,d:22,h:24,pts:6}
+  commuter:{w:66,d:17,h:24,pts:12}
 });
-// The city's bungalow lots are much narrower than the old downtown blocks.
-for(const [k,sc] of Object.entries({bungalow:.46,threeflat:.61,house:.42,shop:.58,
-  lamp:.65,sign:.72,tlight:.70,ball:.68,cone:.7,tree:.82,person:.8,car:.77,bench:.72})){
+for(const {key,w,d,h} of places)T[key]={w,d,h,pts:8};
+// Larger frontages and smaller vehicles leave room for two lanes on residential roads.
+for(const [k,sc] of Object.entries({bungalow:.84,threeflat:.96,house:.69,shop:.68,victorian:.93,
+  bus:.66,icecream:.6,garbage:.64,fire:.62,
+  lamp:.65,sign:.72,tlight:.70,ball:.68,cone:.7,tree:.82,person:.8,car:.56,bench:.72})){
   const t=T[k];t.sc=sc;t.w*=sc;t.d*=sc;t.h*=sc;
 }
 // size for eating comes from the footprint only, so a landmark goes down as soon as its base fits in the hole (rr just marks landmarks)
@@ -73,6 +78,7 @@ const VEH_K=new Set(['car','taxi','cab','bus','dbus','fire','garbage','icecream'
 for(const k in T){T[k].r=Math.hypot(T[k].w,T[k].d)/2*0.75;T[k].k=k;if(T[k].rr)T[k].pts=Math.max(40,Math.round(T[k].pts*Math.min(1,T[k].r/120)));
   if(T[k].rr){const sc=Math.min(2.2,Math.max(1,96/T[k].r));if(sc>1.01){T[k].sc=sc;T[k].w*=sc;T[k].d*=sc;T[k].h*=sc;T[k].r*=sc;}}
   if(T[k].pts){const r=T[k].r;T[k].pts=VEH_K.has(k)?3:k==='median'?2:r<10?1:r<22?2:4;}}   // Hole.io style: small stuff 1-2, vehicles 3, anything building-sized 4
+for(const [key] of stickers)T[key].pts=Math.max(8,Math.round(T[key].r*.6));
 T.icSchool.pts=40;T.icChurch.pts=55;T.icGym.pts=12;T.icAnnex.pts=10;
 const UNLOCKS=Object.entries({
   car:'CARS!', tree:'TREES!', bus:'BUSES!', shop:'SHOPS!', bungalow:'BUNGALOWS!',
@@ -88,7 +94,7 @@ const SHOPS=['#ff8a80','#80d8ff','#ffd180','#b9f6ca','#ea80fc','#ffab91'];
 const TOWERS=['#7f8c8d','#5d7fa3','#6c7a89','#4f6d7a','#8a8fb0'];
 const TOWER_H=[125,155,140,175,148];
 const OFFICE_H=[195,215,235],APT_H=[70,86,78],SUPER_H=[360,400];
-const VARIANTS={billboard:6,vending:3,person:8,supertall:2,rowhouse:8,diner:3,apartment:3,office:3,car:8,ball:3,tree:4,bush:2,house:6,shop:6,tower:5,flower:3,bike:2,cat:3,dog:3,cart:2,swings:2,slide:2,bungalow:4,threeflat:3,brownstone:3,tenement:3,nysetback:2,federal:2,dcrow:6,terrace:3,victorian:3,pub:3,jhouse:4,pencil:4,konbini:3,tkapt:2,tlight:2,flr:6,flrbase:6,flrtop:6,apt:5,aptb:5,aptt:5,slab:4,slabb:4,slabt:4,gls:4,glsb:4,glst:4,stp1:4,stp2:4,stp3:4,book:9,ctn:6,rhf:8,rhb:8,rht:8,bsf:3,bsb:3,bst:3,tef:3,teb:3,tet:3,dcf:6,dcb:6,dct:6,tnf:3,tnb:3,tnt:3,pcf:4,pcb:4,pct:4,arena:2,hospital:2,mallblock:2,condo:3,garage:2,twin:2};
+const VARIANTS={commuter:2,billboard:6,vending:3,person:8,supertall:2,rowhouse:8,diner:3,apartment:3,office:3,car:8,ball:3,tree:4,bush:2,house:6,shop:6,tower:5,flower:3,bike:2,cat:3,dog:3,cart:2,swings:2,slide:2,bungalow:4,threeflat:3,brownstone:3,tenement:3,nysetback:2,federal:2,dcrow:6,terrace:3,victorian:3,pub:3,jhouse:4,pencil:4,konbini:3,tkapt:2,tlight:2,flr:6,flrbase:6,flrtop:6,apt:5,aptb:5,aptt:5,slab:4,slabb:4,slabt:4,gls:4,glsb:4,glst:4,stp1:4,stp2:4,stp3:4,book:9,ctn:6,rhf:8,rhb:8,rht:8,bsf:3,bsb:3,bst:3,tef:3,teb:3,tet:3,dcf:6,dcb:6,dct:6,tnf:3,tnb:3,tnt:3,pcf:4,pcb:4,pct:4,arena:2,hospital:2,mallblock:2,condo:3,garage:2,twin:2};
 
 const CITIES={ic:{name:'Immaculate Conception',plan:icPlan}};
 const CITY_ORDER=['ic'];
@@ -207,7 +213,7 @@ function buildGraph(S){
     nodes.forEach((N,n)=>{if(N.e.length!==1||gate(n))return;let cur=n,ei=N.e[0],L=0;const path=[];
       while(true){const E=edges[ei];path.push(ei);L+=E.len;const nx=E.a===cur?E.b:E.a,M=nodes[nx];if(M.e.length!==2){if(M.e.length===1&&!gate(nx))L=1e9;break;}
         cur=nx;ei=M.e[0]===ei?M.e[1]:M.e[0];if(path.length>400)break;}
-      const lim=CITYGEO?130:45;if(L<lim&&(CITYGEO||nodes[edges[path[path.length-1]].a].e.length>=3||nodes[edges[path[path.length-1]].b].e.length>=3))for(const i of path)kill.add(i);});
+      const lim=CITYGEO?42:45;if(L<lim&&(CITYGEO||nodes[edges[path[path.length-1]].a].e.length>=3||nodes[edges[path[path.length-1]].b].e.length>=3))for(const i of path)kill.add(i);});
     if(!kill.size)break;edges=edges.filter((E,i)=>!kill.has(i));link();}
   // drop tiny islands of road
   const comp=new Int32Array(nodes.length).fill(-1),clen=[];let c=0;
@@ -236,7 +242,7 @@ function randRoadPt(){for(let k=0;k<20;k++){const i=randEdge();if(i<0)return nul
   const A=RG.nodes[E.a],t=rnd(10,E.len-10),x=A.x+E.ux*t,y=A.y+E.uy*t;if(CITYGEO&&!isLand(x,y))continue;return[x,y];}return null;}
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const SW=8;   // sidewalk width
-const lanesOf=E=>E.w>=64?2:1;
+const lanesOf=E=>E.w>=66?2:1;
 function laneOff(E,lane){const med=E.blvd?8:0,n=lanesOf(E),lw=(E.w/2-med)/n;return(med+lw*(Math.min(lane||0,n-1)+.5))*(city.left?-1:1);}
 function carPose(o,dt){const r=o.road,E=RG.edges[r.e],A=RG.nodes[E.a],s=r.dir>0?r.t:E.len-r.t,hx=E.ux*r.dir,hy=E.uy*r.dir,off=laneOff(E,r.lane);
   const x=A.x+E.ux*s-hy*off,y=A.y+E.uy*s+hx*off;
@@ -351,7 +357,7 @@ function buildChains(){const C=[],E=RG.edges,N=RG.nodes,used=new Uint8Array(E.le
 let PTS_SCALE=1;const isBld=t=>t.h>26&&t.w>30&&!t.rr;
 
 /* ================= context-aware placement: yards, shopfronts, back lots, parks, waterside ================= */
-const INTERIOR_OK=new Set(['tree','bush','sakura','flower']);
+const INTERIOR_OK=new Set(['ball','bike','dog','tree','bush','sakura','flower']);
 const HOMEY=new Set(['bungalow','house','jhouse','victorian','threeflat','dcrow','rowhouse']);
 const FRONTY=new Set(['shop','diner','pub','konbini','pencil','tkapt','office','tower','apartment','tenement','federal','nysetback','supertall','brownstone','terrace']);
 const BACKY=new Set(['shop','diner','pub','konbini','apartment','tenement','tkapt','gas']);
@@ -362,7 +368,7 @@ function lotFrame(L){const t=T[L.k]||{w:30,d:30},f=[Math.sin(L.yaw),Math.cos(L.y
 function parkGeom(P){let cx,cy,R;if(P.r!==undefined){cx=P.x;cy=P.y;R=P.r;}else{cx=0;cy=0;for(const q of P){cx+=q[0];cy+=q[1];}cx/=P.length;cy/=P.length;R=0;for(const q of P)R=Math.max(R,Math.hypot(q[0]-cx,q[1]-cy));}
   const inP=(x,y)=>maskAt(x,y)===5&&(P.r!==undefined?Math.hypot(x-cx,y-cy)<P.r-10:inShape(x,y,P));return{cx,cy,R,inP};}
 // reserve a clear patch in each sizeable park for a playground, before trees go in
-function reservePlay(G){G.play=[];for(const P of G.parks){if(P===G.cemetery)continue;const{cx,cy,R,inP}=parkGeom(P);if(R<70)continue;
+function reservePlay(G){G.play=[];for(const P of G.parks){if(P===G.cemetery||campusGreens.includes(P))continue;const{cx,cy,R,inP}=parkGeom(P);if(R<70)continue;
   const n=R>420?2:1;let got=0;
   for(let t=0;t<80&&got<n;t++){const a=rnd(0,TAU),d=rnd(.15,.6)*R,px=cx+Math.cos(a)*d,py=cy+Math.sin(a)*d;
     if(![[0,0],[45,0],[-45,0],[0,33],[0,-33],[45,33],[-45,-33],[45,-33],[-45,33]].every(([dx,dy])=>inP(px+dx,py+dy)))continue;
@@ -385,7 +391,7 @@ function contextPasses(G,city){
     // service side: a dumpster behind shops, diners, apartments
     if(BACKY.has(L.k)&&Math.random()<.35){const[x,y]=at(-(t.d/2+10),rnd(-t.w/4,t.w/4));placeAt('dumpster',x,y,L.yaw);}}
   // parks: playground, benches + bins along the paths, a food cart where paths meet, picnic tables, ducks at the water
-  for(const P of G.parks){if(P===G.cemetery)continue;let cx,cy,R,paths=[];
+  for(const P of G.parks){if(P===G.cemetery||campusGreens.includes(P))continue;let cx,cy,R,paths=[];
     if(P.r!==undefined){cx=P.x;cy=P.y;R=P.r;}else{cx=0;cy=0;for(const q of P){cx+=q[0];cy+=q[1];}cx/=P.length;cy/=P.length;R=0;for(const q of P)R=Math.max(R,Math.hypot(q[0]-cx,q[1]-cy));
       if(P.length>3)for(let k=0;k<P.length;k+=Math.max(1,Math.floor(P.length/4)))paths.push(crv([[cx,cy],[(cx+P[k][0])/2+20,(cy+P[k][1])/2-15],P[k]],6));}
     if(R<70)continue;const inP=(x,y)=>maskAt(x,y)===5&&(P.r!==undefined?Math.hypot(x-cx,y-cy)<P.r-10:inShape(x,y,P));
@@ -409,7 +415,7 @@ function recordSpots(){
   // Scaled houses have small footprints but still respawn through spawnLot.
   const buildings=new Set(LOTS.map(l=>l.o));
   for(const o of objs){
-    if(o.moving||o.walk||o.grp||o.st||campus[o.k]||buildings.has(o)||isBld(o.t)||o.t.rr)continue;
+    if(o.moving||o.walk||o.grp||o.st||models[o.k]||campus[o.k]||buildings.has(o)||isBld(o.t)||o.t.rr)continue;
     SPOTS.push({k:o.k,x:o.x,y:o.y,yaw:o.yaw,v:o.v,o});
   }
 }
@@ -441,17 +447,68 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
     const [x,y]=track[i-1],[u,v]=track[i];
     occMark((x+u)/2,(y+v)/2,Math.hypot(u-x,v-y),12,Math.atan2(y-v,u-x));
   }
-  // Choose the nearest facade orientation while retaining the surveyed heading.
+  // Landmarks get first choice of the available lots. Keep each on its real block
+  // where possible, with a modest offset to clear the widened streets.
+  for(const [x,y,w,d,a] of recreation)occMark(x,y,w,d,a);
+  G.named=objs.filter(o=>['hospital','school','icGym','icAnnex'].includes(o.k));
+  for(const {key:k,name,x:cx,y:cy,yaw,w,d} of places){
+    let best=null;
+    for(let r=0;r<=170&&!best;r+=5){
+      const steps=Math.max(1,Math.ceil(r*1.2));
+      for(let j=0;j<steps;j++){
+        const a=j*TAU/steps,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
+        if(!footOK(x,y,w+3,d+3,yaw,['npSchool','pool','fieldhouse','courts'].includes(k),SW-2))continue;
+        best={x,y};break;
+      }
+    }
+    if(!best)throw Error('No lot for '+k);
+    const {x,y}=best;
+    const o=aabb(mk(k,x,y,{yaw}));
+    occMark(x,y,w+7,d+7,yaw);
+    G.lm.push({k,x,y,yaw});
+    if(name)G.named.push(o);
+  }
+  for(const [k,x,y] of equipment)mk(k,x,y);
+  G.train=railService(rail[1]);
+  G.train.tick(8);
+  for(let i=0;i<5;i++){
+    const car=mk('commuter',0,0,{v:i?1:0,carIndex:i});
+    G.train.position(car);G.named.push(car);
+  }
+  // Street-facing rows can share a block even when individual parcels are
+  // narrower than the playable houses. Keep the real street grid and green space.
+  const CH=buildChains();
+  function placeLot(k,x,y,yaw){
+    const t=T[k];
+    if(!footOK(x,y,t.w+1,t.d+1,yaw,false,SW+1))return false;
+    const o=aabb(mk(k,x,y,{yaw}));
+    occMark(x,y,t.w+2,t.d+2,yaw);LOTS.push({k,x,y,yaw,o});
+    return true;
+  }
+  for(const ch of CH)for(const side of [-1,1]){
+    const retail=ch.w>=76;
+    let t=ch.mA+18;
+    while(t<ch.len-ch.mB-14){
+      const [x,y,ux,uy]=ptAt(ch.pts,ch.cum,t);
+      const nx=-uy*side,ny=ux*side,yaw=Math.atan2(-nx,-ny);
+      const f=hash(x,y,side),circle=x>1600&&x<2550&&y>2000&&y<3070;
+      const k=retail&&f<.64?'shop':circle&&f<.5?'victorian':f<.18?'house':f<.33?'threeflat':'bungalow';
+      let added=false;
+      for(const key of new Set([k,'bungalow'])){
+        const type=T[key],off=ch.w/2+SW+type.d/2+4;
+        if(!placeLot(key,x+nx*off,y+ny*off,yaw))continue;
+        t+=type.w+5;added=true;break;
+      }
+      if(!added)t+=10;
+    }
+  }
+  // Use the GIS centers and headings to fill the irregular and deeper lots.
   for(const [x,y,angle,area] of sites){
     const k=area>530?'shop':area>245?'threeflat':area>172&&hash(x,y)<.6?'house':'bungalow';
-    const t=T[k];
-    if(!footOK(x,y,t.w,t.d,angle,false,SW-2))continue;
     const ne=nearEdge(x,y);
     const yaw=ne&&Math.sin(angle)*(ne.x-x)+Math.cos(angle)*(ne.y-y)<0?angle+Math.PI:angle;
-    const o=aabb(mk(k,x,y,{yaw}));
-    occMark(x,y,t.w,t.d,yaw);LOTS.push({k,x,y,yaw,o});
+    placeLot(k,x,y,yaw);
   }
-  const CH=buildChains();
   PF.lots=performance.now()-T0;
   // medians down the boulevards
   for(const E of RG.edges){if(!E.blvd||E.len<90)continue;const A=RG.nodes[E.a];
@@ -530,16 +587,20 @@ function lineAt(P,v,axis){// value of the other coordinate where a polyline cros
   return null;}
 function icPlan(){
   const segs=[];
-  streets.forEach(([w,path],sid)=>{
+  streets.forEach(([width,original],sid)=>{
+    const w=({34:46,44:56,56:68,64:80})[width]||width;
+    // Preserve the turning points of East and West Circle, rounding the bends.
+    const circle=original[0][0]===1925&&original[0][1]===3044&&original.length>6;
+    const path=circle?crv(original,3):original;
     for(let i=1;i<path.length;i++){
       const [x1,y1]=path[i-1],[x2,y2]=path[i];
       segs.push({x1,y1,x2,y2,w,sid});
     }
   });
-  const res={zone:'houses',dens:.23,ppl:1.35,tree:.36,fill:[
-    ['tree',5],['bush',2],['bench',.35],['flower',1],['person',.6]
+  const res={zone:'houses',dens:.46,ppl:1.42,tree:.42,fill:[
+    ['tree',5],['bush',2],['bench',.5],['flower',1],['person',.6],['ball',.7],['bike',.4],['dog',.3]
   ]};
-  return {land:[[[0,NORTH],[W,NORTH],[W,SOUTH],[0,SOUTH]]],parks,rail,segs,
+  return {land:[[[0,NORTH],[W,NORTH],[W,SOUTH],[0,SOUTH]]],parks:[...parks,...campusGreens],rail,segs,
     lakes:[],rivers:[],clusters:[],noroad:[],district:()=> 'res',styles:{res},
     outer:'#91bc8a',ground:'#b6d990'};
 }
@@ -554,7 +615,7 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
   for(let y=12;y<W;y+=24)for(let x=12;x<W;x+=24){const st=G.styles[G.district(x,y)];if(st&&st.tint)disk(x+hash(x,y)*8-4,y+hash(y,x)*8-4,19,st.tint);}
   g.fillStyle='#94d894';g.beginPath();for(const s of G.parks)shapePath(s);g.fill();
   if(G.cemLanes)for(const l of G.cemLanes)polyStroke(l,'#d8cba5',10);
-  for(const s of G.parks)if(s.r===undefined&&s.length>3&&s!==G.cemetery){let cx=0,cy=0;for(const p of s){cx+=p[0];cy+=p[1];}cx/=s.length;cy/=s.length;
+  for(const s of G.parks)if(s.r===undefined&&s.length>3&&s!==G.cemetery&&!campusGreens.includes(s)){let cx=0,cy=0;for(const p of s){cx+=p[0];cy+=p[1];}cx/=s.length;cy/=s.length;
     g.save();g.beginPath();shapePath(s);g.clip();for(let k=0;k<s.length;k+=Math.max(1,Math.floor(s.length/4)))polyStroke(crv([[cx,cy],[(cx+s[k][0])/2+20,(cy+s[k][1])/2-15],s[k]],6),'#e6d7ae',8);g.restore();}
   for(const s of G.lakes){g.beginPath();shapePath(s);g.strokeStyle='#d6c9a5';g.lineWidth=12;g.stroke();g.fillStyle=WAT;g.fill();}
   for(const r of G.rivers){polyStroke(r.pts,'#d6c9a5',r.w+12);}
@@ -563,12 +624,24 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
     for(const[a,b]of G.runways){polyStroke([a,b],'#5d6066',64);polyStroke([a,b],'#ffffff',3);}
     g.setLineDash([]);}
   g.restore();
+  // Drives, front walks and contrasting yards keep the long residential blocks readable.
+  for(const {k,x,y,yaw} of LOTS){
+    const {w,d}=T[k];
+    g.save();g.translate(x,y);g.rotate(-yaw);
+    rect(-w/2-1,-d/2-3,w+2,d+8,k==='shop'?'#d5cbbd':hash(x,y)>.5?'#a4cb82':'#a9d28d');
+    rect(-3,d/2-4,6,18,'#eadcc8');
+    g.restore();
+  }
+  paintParks(g);
   for(const path of rail){
-    polyStroke(path,'#958b81',13);
+    polyStroke(path,'#958b81',14);
     g.save();g.setLineDash([1,6]);polyStroke(path,'#634e47',5);g.restore();
     for(const d of [-3,3])polyStroke(offs(path,d),'#dbdcda',1.6);
   }
   for(const L of G.lm){if(L.water)continue;const t=T[L.k];g.save();g.translate(L.x,L.y);g.rotate(-L.yaw);rounded(-t.w/2-14,-t.d/2-14,t.w+28,t.d+28,10,'#ddd6c8');g.restore();}
+  const station=G.lm.find(l=>l.k==='depot');
+  g.save();g.translate(station.x,station.y);g.rotate(-station.yaw);
+  rect(-80,18,160,9,'#ccccbf');rect(-80,25,160,2,'#ffd03b');g.restore();
   paintCampus(g);
 }
 
@@ -636,7 +709,7 @@ function glossOf(c,d){const s=typeof c==='string'?c.toLowerCase():'';return GLAS
 const VEHICLES=new Set(['car','taxi','cab','bus','dbus','fire','garbage','icecream','speedboat','sailboat','tug','watertaxi','tourboat','yacht']);
 function wheels(p,xs,z,r=4){for(const x of xs)for(const s of[-1,1])p.add(new THREE.CylinderGeometry(r,r,3,8),DARK,x,r,s*z,Math.PI/2);}
 const BUILD={
-  ...campus,
+  ...campus,...models,
   cone(p){p.box(10,1.5,10,'#545968');p.cyl(.6,4,12,10,'#fc7d37',0,1.5);p.cyl(2.3,3.1,2.2,10,'#fff6ea',0,6);},
   hydrant(p){p.cyl(4.5,4.5,1.5,10,'#a52535');p.cyl(3.4,3.8,9,10,'#d63a4a',0,1.5);p.box(11,2.6,2.6,'#b02c3b',0,6);
     p.add(new THREE.SphereGeometry(3.6,10,6,0,TAU,0,Math.PI/2),'#e84656',0,10.5);p.cyl(.8,.8,2,6,'#ff8991',0,13.5);},
@@ -2634,7 +2707,7 @@ function personMesh(im){const a=new THREE.InstancedBufferAttribute(new Float32Ar
 // ---- behaviour: notice a hole that could swallow them, freeze for a beat, throw arms up, and run for it ----
 let BLK=null,BLKfor=null;const BR=8;
 function blockGrid(){if(BLKfor===objs)return BLK;BLKfor=objs;const n=Math.ceil(W/BR);BLK=new Uint8Array(n*n);
-  for(const o of objs){if(o.wb||o.walk||o.moving||o.sail)continue;const t=o.t;if(!t||t.h<12||Math.min(t.w,t.d)<12)continue;
+  for(const o of objs){if(o.wb||o.walk||o.moving||o.sail||o.k==='commuter')continue;const t=o.t;if(!t||t.h<12||Math.min(t.w,t.d)<12)continue;
     const ex=(t.w)/2,ey=(t.d)/2,c=Math.abs(Math.cos(o.yaw||0)),s=Math.abs(Math.sin(o.yaw||0)),hx=c*ex+s*ey,hy=s*ex+c*ey;
     for(let j=Math.max(0,Math.floor((o.y-hy)/BR));j<=Math.min(n-1,Math.floor((o.y+hy)/BR));j++)for(let i=Math.max(0,Math.floor((o.x-hx)/BR));i<=Math.min(n-1,Math.floor((o.x+hx)/BR));i++)BLK[j*n+i]=1;}
   return BLK;}
@@ -2750,7 +2823,7 @@ let meshByKind=new Map();
 const ZERO_M=new THREE.Matrix4().compose(new THREE.Vector3(0,-9999,0),new THREE.Quaternion(),new THREE.Vector3(0,0,0));
 const overviewCache=new Map();
 function overviewModel(k,v){
-  if(!['bungalow','threeflat','house','shop','tree','bush'].includes(k))return null;
+  if(!['bungalow','threeflat','house','shop','victorian','tree','bush'].includes(k))return null;
   const key=k+'|'+v;
   if(!overviewCache.has(key)){
     const {w,h,d}=T[k],p=new Parts();
@@ -3536,6 +3609,11 @@ function stepPhysics(dt){
   for(const h of holes){if(!h.alive)continue;const reach=h.r+30,tiny=h.rTo*.2;
     for(const o of objs){if(o.body||o.gone||o.fall||o.spawnT<1)continue;const rr=reach+o.r;
       const dx=o.x-h.x,dy=o.y-h.y;if(dx>rr||dx<-rr||dy>rr||dy<-rr)continue;const d2=dx*dx+dy*dy;if(d2>rr*rr)continue;
+      if(o.k==='commuter'){
+        // Stay on the rails until a sufficiently large mouth reaches this car.
+        if(!tooBig(o,h)&&d2<h.r*h.r*.9){o.eaten=true;startFall(o,h);creditEat(o,h);}
+        continue;
+      }
       if(o.r<tiny){const m=h.r*1.1-o.r*.4;if(d2<m*m){o.pose=null;o.eaten=true;startFall(o,h);creditEat(o,h);}continue;}
       if(active.size<MAX_ACTIVE)activate(o,h);}}
   let anyFell=false;
@@ -3718,7 +3796,9 @@ function eatHole(a,b){
 }
 let animT=0;
 function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);
+  CITYGEO.train.tick(dt);
   for(const o of objs){if(o.fall||o.body||o.pose)continue;
+    if(o.k==='commuter'){CITYGEO.train.position(o);continue;}
     if(o.k==='person'&&state==='play'&&personStep(o,dt))continue;
     if((o.walk||o.wb)&&(o.vx||o.vy)){const s=Math.hypot(o.vx,o.vy);o.ph=(o.ph||0)+s*dt*(o.k==='person'?.42:o.k==='duck'?.55:.3);o.fy=(o.fy??o.yaw)+wrapA(Math.atan2(-o.vy,o.vx)-(o.fy??o.yaw))*Math.min(1,dt*9);}
     if(o.moving){if(o.sail)sail(o,dt);else drive(o,dt);}
@@ -3774,11 +3854,47 @@ const _p=new THREE.Vector3();
 let shadowHalf=0;
 const INDS=[];
 function toScreen(x,y,z){_p.set(x,y,z).project(camera);return _p.z>1?null:[(_p.x+1)/2*CW,(1-_p.y)/2*CH];}
+// Two street signs at most. Keep the nameplates clear of the player, HUD and edges.
+const placeSigns=Array.from({length:2},()=>{
+  const el=document.createElement('div');
+  el.hidden=true;
+  return $('placeNames').appendChild(el);
+});
+function showPlaces(){
+  const occupied=[];
+  if(player&&state==='play'&&introT<=0){
+    const focus=toScreen(player.x,0,player.y)||[CW/2,CH/2];
+    const margin=Math.min(170,CH*.21);
+    const nearby=[...CITYGEO.named,...campusTargets].filter(o=>!o.gone&&!o.eaten&&!o.fall);
+    const range=o=>Math.hypot(o.x-player.x,o.y-player.y);
+    nearby.sort((a,b)=>range(a)-range(b));
+    for(const o of nearby){
+      if(range(o)>Math.min(500,cam.D*.8))break;
+      const s=toScreen(o.x,o.h+3,o.y),name=STICK_NAME[o.k];
+      if(!s||!name||s[0]<-8||s[0]>CW+8||s[1]>CH-75)continue;
+      // Keep a tall building's name in view while its roof passes behind the HUD.
+      if(s[1]<125){
+        const base=toScreen(o.x,0,o.y);
+        if(!base||base[1]<125)continue;
+        s[1]=125;
+      }
+      const width=name.length*7.5+24,x=clamp(s[0],width/2+4,CW-width/2-4),y=s[1];
+      if(Math.abs(x-focus[0])<width/2+45&&Math.abs(y-focus[1])<margin)continue;
+      if(occupied.some(a=>a.name===name||(Math.abs(y-a.y)<35&&Math.abs(x-a.x)<(width+a.width)/2+8)))continue;
+      const el=placeSigns[occupied.length];
+      if(el.textContent!==name)el.textContent=name;
+      el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';
+      occupied.push({x,y,width,name});
+      if(occupied.length===placeSigns.length)break;
+    }
+  }
+  placeSigns.forEach((el,i)=>el.hidden=i>=occupied.length);
+}
 function syncScene(now,dt){
 
   if(state==='play'&&introT>0)placeIntroCamera();
   else{PITCH=playPitch;camera.aspect=CW/CH;}
-  for(const o of objs){if(o.spawnT<1)o.spawnT=Math.min(1,o.spawnT+dt*2.2);if(o.body||o.fall||o.moving||o.spawnT<1||(o.wb&&(o.vx||o.vy))||o.walk||o.panic>0)setInst(o);}
+  for(const o of objs){if(o.spawnT<1)o.spawnT=Math.min(1,o.spawnT+dt*2.2);if(o.k==='commuter'||o.body||o.fall||o.moving||o.spawnT<1||(o.wb&&(o.vx||o.vy))||o.walk||o.panic>0)setInst(o);}
   updateGhosts(dt);
   for(const im of dirty)im.instanceMatrix.needsUpdate=true;dirty.clear();
   shake=Math.max(0,shake-dt*20);
@@ -3793,6 +3909,7 @@ function syncScene(now,dt){
   // snap the shadow to its own pixel grid so it doesn't shimmer as the camera glides
   const texel=2*shadowHalf/sun.shadow.mapSize.x,scx=Math.round(cx/texel)*texel;
   const tz=Math.round((cz-D*.3)/texel)*texel;sun.target.position.set(scx,0,tz);sun.position.set(scx+SUN_DIR.x*1400,SUN_DIR.y*1400,tz+SUN_DIR.z*1400);
+  showPlaces();
   // arrows at the screen edge pointing to opponents you can't see
   let ii=0;if(state==='play'&&introT<=0&&player)for(const h of holes){if(h===player||!h.alive)continue;const s0=toScreen(h.x,0,h.y);
     if(s0&&s0[0]>-10&&s0[0]<CW+10&&s0[1]>40&&s0[1]<CH+10)continue;
@@ -3877,9 +3994,16 @@ const TRAILS={none:{name:'No trail',price:0},sparkles:{name:'Sparkles',price:100
   confetti:{name:'Confetti',price:150,cols:['#ff5a6a','#ffd23f','#5ff0a0','#5fc8ff','#ff9ff3']},hearts:{name:'Hearts',price:150,cols:['#ff5a8a','#ff9fc0','#ff2f6a']},fire:{name:'Fire',price:250,cols:['#ff7a00','#ffd23f','#ff3a00']}};
 const STICKERS=[
   ['icSchool','IC School'],['icChurch','IC Church'],['icGym','IC Gym'],['icAnnex','IC Annex'],
-  ['hospital','Resurrection'],['school','Taft High School'],['depot','Norwood Park station']
+  ['hospital','Resurrection'],['school','Taft High School'],...stickers
 ];
 const STICK_NAME=Object.fromEntries(STICKERS);
+const STICK_ICON={
+  icSchool:'🤠',icChurch:'⛪',icGym:'🏀',icAnnex:'📓',hospital:'🏥',school:'🏈',
+  npSchool:'🏫',crossing:'🏡',crippen:'🏛️',depot:'🚉',seven:'🏪',engine119:'🚒',
+  roden:'📚',post:'📬',gyros:'🥙',wash:'🚗',vet:'🐾',music:'🎸',norwoodDiner:'🥞',
+  ace:'🔨',mobil:'⛽',thecla:'⛪',edison:'🎒',resHS:'🎓',onahan:'✏️',presbyterian:'⛪',
+  lutheran:'⛪',pool:'🏊',fieldhouse:'🏀',courts:'🎾',commuter:'🚆'
+};
 const EAT_GROUPS={cars:['car','taxi','cab','icecream','garbage','fire'],trees:['tree','sakura'],people:['person'],animals:['dog','cat','duck','pigeon'],buses:['bus','dbus'],benches:['bench'],boats:['speedboat','sailboat','tug','watertaxi','tourboat','yacht']};
 const GROUP_NAME={cars:'cars',trees:'trees',people:'people',animals:'animals',buses:'buses',benches:'benches',boats:'boats'};
 let SAVE={coins:0,owned:['classic'],trails:['none'],skin:'classic',trail:'none',stickers:[],stars:{},daily:null,streak:0,lastAll:''};
@@ -4024,7 +4148,10 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       `<div class="xme"><b>I played before</b><small>Type the name and PIN you saved on your other phone. What you did on this phone is kept too.</small>
         <input id="rsName" maxlength="12" placeholder="Name" autocomplete="off"><input id="rsPin" maxlength="4" placeholder="PIN" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
         <button data-act="restore">Get my progress</button></div><p class="xerr" id="meErr" role="alert"></p>`;}
-  if(xTab==='stickers'){const got=STICKERS.filter(([k])=>SAVE.stickers.includes(k)).length;h=`<p class="xnote">${got} of ${STICKERS.length} landmarks gobbled. Each new one is worth 25 coins.</p><div class="xgrid">`+STICKERS.map(([k,n])=>SAVE.stickers.includes(k)?`<div class="stk got"><b>★</b>${esc(n)}</div>`:'<div class="stk"><b>?</b>Not yet</div>').join('')+'</div>';}
+  if(xTab==='stickers'){const got=STICKERS.filter(([k])=>SAVE.stickers.includes(k)).length;h=`<p class="xnote">${got} of ${STICKERS.length} landmarks gobbled. Each new one is worth 25 coins.</p><div class="xgrid">`+STICKERS.map(([k,n])=>{
+    const got=SAVE.stickers.includes(k);
+    return `<div class="stk${got?' got':''}"><b aria-hidden="true">${STICK_ICON[k]||'★'}</b>${esc(n)}${got?' ✓':''}</div>`;
+  }).join('')+'</div>';}
   $('xBody').innerHTML=h;}
 $('xTabs').onclick=e=>{const b=e.target.closest('button');if(b){xTab=b.dataset.t;renderExtras();}};
 $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
@@ -4064,8 +4191,24 @@ try{const n=localStorage.getItem('gobbleName');if(n&&n.trim()!=='Me')$('name').v
 // The start screen is three steps: 1 Play / Play with friends, 2 name + type of game, 3 school, then Play IC starts the game
 // (or, for friends, opens the host/join screen).
 let menuFriends=false,physReady=false;
-function menuStep(n){const m=$('menu');m.dataset.step=n;m.scrollTop=0;
-  $('go3').disabled=!physReady&&!menuFriends;$('go3').textContent=menuFriends?'Open lobby':physReady?'Play IC!':'Loading…';}
+const schoolTiles=[...$('schoolMaps').querySelectorAll('[data-school]')];
+let selectedSchool='ic';
+function showSchool(){
+  const ready=selectedSchool==='ic';
+  for(const tile of schoolTiles){
+    const active=tile.dataset.school===selectedSchool;
+    tile.classList.toggle('on',active);tile.setAttribute('aria-pressed',String(active));
+    if(active)$('schoolInfo').textContent=ready?'Start on Talcott. Find the school, church and train!':
+      tile.querySelector('span').textContent+' is coming soon. Pick IC to play today.';
+  }
+  $('go3').disabled=!ready||(!physReady&&!menuFriends);
+  $('go3').textContent=!ready?'Coming soon':menuFriends?'Open lobby':physReady?'Play IC!':'Loading…';
+}
+for(const tile of schoolTiles)tile.onclick=()=>{selectedSchool=tile.dataset.school;showSchool();};
+function menuStep(n){
+  const m=$('menu');m.dataset.step=n;m.scrollTop=0;
+  showSchool();
+}
 $('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
 const QM={on:false,lobby:null,timer:0,view:null,busy:false,startAt:0,lastJoin:'',going:false,pending:false};
 $('mpBtn').onclick=()=>{initAudio();menuFriends=true;
@@ -4079,7 +4222,7 @@ function needName(){const el=$('nameMsg'),i=$('name');el.className='namemsg bad'
   i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
 $('next2').onclick=async()=>{if(!nameOk())return needName();if(!(await nameReady()))return nameShake();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}menuStep(3);};
 $('back3').onclick=()=>menuStep(2);
-$('go3').onclick=async()=>{if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
+$('go3').onclick=async()=>{if(selectedSchool!=='ic')return;if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
 $('toMenu').onclick=()=>{updCoins();showChamp();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';

@@ -7,22 +7,22 @@
 <meta name="theme-color" content="#1d2450">
 <meta name="description" content="Play as an IC Cowboy on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
 <link rel="icon" href="./img/ic-cowboy.webp" type="image/webp">
-<link rel="icon" href="./img/icon-192.png?v=34" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=34">
+<link rel="icon" href="./img/icon-192.png?v=35" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=35">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
-<title>Gobble Town · IC Cowboys</title>
+<title>Gobble Town</title>
 <script>
 // ?bg=1 is the moving city behind the games home page: hide every button and screen.
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=34;
+window.APP_V=35;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=34">
+<link rel="stylesheet" href="./game.css?v=35">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -48,9 +48,14 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
 <div id="menu" class="overlay" data-step="1">
   <div class="mwrap">
     <div class="hero">
-      <div class="mascot" aria-hidden="true"><img id="mimg" src="img/ic-cowboy.webp" alt="" draggable="false"></div>
+      <div class="school-arch" role="img" aria-label="Immaculate Conception, St. Juliana, Queen of All Saints and St. Mary of the Woods">
+        <span class="bubble ic-school"><img src="img/ic.png" alt="" draggable="false"></span>
+        <span class="bubble sj"><img src="img/sj.png" alt="" draggable="false"></span>
+        <span class="bubble qas"><img src="img/qas.webp" alt="" draggable="false"></span>
+        <span class="bubble smow"><img src="img/smow.png" alt="" draggable="false"></span>
+        <div class="mascot"><img src="img/ic-cowboy.webp" alt="" draggable="false"></div>
+      </div>
       <h1 class="logo" aria-label="Gobble Town">
-        <span class="logo-signature hidden" id="champ" aria-hidden="true"></span>
         <img src="img/logo.webp" alt="" draggable="false">
       </h1>
       <div class="tag"><img src="img/ic.png" alt="">IC Cowboys · Norwood Park</div>
@@ -104,7 +109,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <h2 class="stitle">Pick a school area</h2>
       <div class="maps" id="schoolMaps" role="group" aria-label="School areas">
         <button class="opt mapc on" data-school="ic" aria-pressed="true">
-          <img src="img/ic-campus.webp?v=34" alt=""><img class="badge" src="img/ic.png" alt="IC">
+          <img src="img/ic-campus.webp?v=35" alt=""><img class="badge" src="img/ic.png" alt="IC">
           <span>Immaculate Conception</span><small>Norwood Park</small>
         </button>
         <button class="opt mapc" data-school="juliana" aria-pressed="false">
@@ -182,7 +187,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=34"></script>
-<script type="module" src="./game.js?v=34"></script>
+<script src="./vendor/peerjs.min.js?v=35"></script>
+<script type="module" src="./game.js?v=35"></script>
 </body>
 </html>

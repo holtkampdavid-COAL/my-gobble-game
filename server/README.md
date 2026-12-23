@@ -8,7 +8,7 @@ Runs Gobble Town from a Mac as an always-on server for **davidsbrainrotgames.com
 What the server does (`server.js`):
 
 - Serves the game files (never the `server/` folder, `.git` or the data).
-- Saves every player's progress (coins, cities won, skins, stickers, stars, streak) and every round's score in one SQLite file: `~/BrainrotGames/gobbletown/data/gobble.db`.
+- Saves every player's progress (coins, school wins, trails, stickers, stars, streak and legacy rewards) and every round's score in one SQLite file: `~/BrainrotGames/gobbletown/data/gobble.db`.
 - Recognizes a returning phone by a secret token kept on the phone. A player can also save their progress under a name + 4-digit PIN and get it back on another phone (5 wrong PINs pause tries for 15 minutes).
 - Runs the PeerJS matchmaking for "Play with friends" at `/peerjs`, so the public PeerJS server isn't needed.
 

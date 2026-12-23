@@ -1,3 +1,5 @@
+import {schools} from './schools.js?v=36';
+
 // Rasterize each model once per viewing angle, then draw the cached sprite as the camera moves.
 const angles = 8;
 const tau = 2 * Math.PI;
@@ -103,16 +105,16 @@ export class CanvasView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha:false });
     this.sprites = new Map();
-    this.cowboy=new Image();this.cowboy.src='./img/ic-cowboy.webp';
-    this.mascots = Array.from({length:7}, (_,i) => {
-      const img = new Image(); img.src = './img/mascot'+i+'.webp'; return img;
-    });
+    this.mascots = new Map(schools.map(s=>{
+      const image=new Image();image.src=s.image;
+      return [s.color,image];
+    }));
   }
   resize(width,height) {
     this.width=width; this.height=height;
     this.canvas.width=width; this.canvas.height=height;
   }
-  draw(camera, pitch, terrain, worldSize, outer, objects, holes, colors, star, starRadius) {
+  draw(camera, pitch, terrain, worldSize, outer, objects, holes, star, starRadius) {
     const ctx=this.ctx, h=this.height, w=h*camera.aspect;
     ctx.save();
     ctx.scale(this.width/w,1);
@@ -171,9 +173,8 @@ export class CanvasView {
       const {o,hole,p}=item;
       if (hole) {
         const radius=hole.r*p.scale;
-        const image=hole.human?this.cowboy:this.mascots[Math.max(0,colors.indexOf(hole.color))];
-        if (hole.human&&image.naturalWidth) ctx.drawImage(image,p.x-radius*1.14,p.y-radius*1.67,radius*2.28,radius*2.42);
-        else if (image.naturalWidth) ctx.drawImage(image,p.x-radius*1.1,p.y-radius*1.24,radius*2.2,radius*1.94);
+        const image=this.mascots.get(hole.color);
+        if(image?.naturalWidth)ctx.drawImage(image,p.x-radius*1.14,p.y-radius*1.67,radius*2.28,radius*2.42);
         continue;
       }
       if (item.star) {

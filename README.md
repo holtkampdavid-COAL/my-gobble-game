@@ -1,6 +1,10 @@
 # Gobble Town
 
-Play as the IC Cowboy in Norwood Park. Start on Talcott Avenue and follow the IC arrow back to the school and church as you grow. The sticker book tracks 31 landmarks, including the moving Metra train. The school picker also previews St. Juliana, Queen of All Saints and St. Mary of the Woods. No wins are needed to choose a school.
+Choose the IC Cowboy, St. Juliana Trojan, Queens Saint or SMOW Knight. Your phone remembers your choice. The other three schools join a solo round as computer players.
+
+![Cowboy, Trojan, Saint and Knight in Norwood Park](img/school-holes.webp)
+
+Choose a school **area** separately. Start on Talcott Avenue and follow the IC arrow back to the school and church as you grow. The sticker book tracks 31 landmarks, including the moving Metra train. The school picker also previews St. Juliana, Queen of All Saints and St. Mary of the Woods. No wins are needed to choose a school.
 
 ![The IC campus in Gobble Town](img/ic-campus.webp)
 
@@ -13,9 +17,11 @@ It's plain web files with no build step. Serve the folder with any web server an
 ## Play with friends (up to 4 phones)
 
 1. Everyone opens the game on their phone. Any Wi-Fi or cell network works.
-2. One person taps **Play with friends → Host a game**. Friends scan the QR code, tap **Send invite link**, or type the 4-letter code.
-3. Everyone else taps **Play with friends**, types the code and taps **Join**.
+2. On the home server, tap **Multiplayer**, pick a hole and join matchmaking. For a private game, open **Play with a friend using a code** and choose **Host a game**. Friends scan the QR code, tap **Send invite link**, or type the 4-letter code.
+3. Everyone else picks their hole, enters the room code and taps **Join**. An invitation link fills in the code automatically.
 4. The host picks the round settings on the menu, then taps **Start**.
+
+Each phone shows its own chosen mascot. When friends choose the same one, the other players appear as the remaining schools on that phone.
 
 Phones connect directly to each other over WebRTC when they can. Phones on different networks (for example two cell plans) go through free relay (TURN) servers instead: PeerJS's own and Open Relay's. The free PeerJS service (`0.peerjs.com`) is used so phones can find each other by code. The game must be served over HTTPS (for example GitHub Pages) for phones to connect.
 

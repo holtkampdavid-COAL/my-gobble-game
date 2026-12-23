@@ -412,3 +412,21 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
   #menu .xrow{gap:6px;margin-top:10px}
   #menu .xbtn{padding:5px 8px;font-size:14px}
 }
+
+/* Four large touch targets. The map itself is selected on the next screen. */
+#menu #holeLabel{margin-top:8px}
+#pickHole{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.6vw,10px)}
+#pickHole button{
+  position:relative;display:flex;flex-direction:column;align-items:center;
+  border:3px solid #1d2450;border-radius:15px;box-shadow:0 4px 0 #1d2450;
+  padding:4px 1px 7px;background:white;color:#1d2450;
+  font:clamp(13px,4vw,18px)/1.05 "Lilita One",sans-serif;cursor:pointer;touch-action:manipulation;
+}
+#pickHole img{width:100%;max-width:90px;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 2px 0 #15245b33)}
+#pickHole small{font:900 clamp(10px,2.8vw,12px)/1.25 Nunito,sans-serif;margin:3px 0 1px}
+#pickHole button[aria-pressed=true]{background:linear-gradient(165deg,#fff 12%,var(--team) 160%);box-shadow:inset 0 0 0 3px var(--team),0 4px 0 #1d2450}
+#pickHole button[aria-pressed=true]::after{
+  content:'✓';position:absolute;top:-9px;right:-5px;width:21px;height:21px;border:2px solid #1d2450;
+  border-radius:50%;background:#08b865;color:#fff;font:900 16px/21px Nunito,sans-serif;
+}
+#pickHole button:active{transform:translateY(3px);box-shadow:none}

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1d2450">
-<meta name="description" content="Play as an IC Cowboy on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
+<meta name="description" content="Choose a Cowboy, Trojan, Saint or Knight on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
 <link rel="icon" href="./img/ic-cowboy.webp" type="image/webp">
-<link rel="icon" href="./img/icon-192.png?v=35" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=35">
+<link rel="icon" href="./img/icon-192.png?v=36" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=36">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
 <title>Gobble Town</title>
@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=35;
+window.APP_V=36;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=35">
+<link rel="stylesheet" href="./game.css?v=36">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -77,7 +77,9 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
     <div class="deck step" id="step2">
       <div class="stephead"><button class="back" id="back2" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><span class="stepn">Step 2 of 3</span></div>
       <h2 class="stitle">Who's playing?</h2>
-      <div class="sec" style="margin-top:6px">Your name</div>
+      <div class="sec" id="holeLabel">Pick your hole</div>
+      <div id="pickHole" role="group" aria-labelledby="holeLabel"></div>
+      <div class="sec">Your name</div>
       <div class="who">
         <div class="av"><img id="aimg" src="img/ic-cowboy.webp" alt="" draggable="false"></div>
         <input type="text" id="name" maxlength="12" value="" placeholder="Type your name" autocomplete="off" aria-label="Your name">
@@ -109,7 +111,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <h2 class="stitle">Pick a school area</h2>
       <div class="maps" id="schoolMaps" role="group" aria-label="School areas">
         <button class="opt mapc on" data-school="ic" aria-pressed="true">
-          <img src="img/ic-campus.webp?v=35" alt=""><img class="badge" src="img/ic.png" alt="IC">
+          <img src="img/ic-campus.webp?v=36" alt=""><img class="badge" src="img/ic.png" alt="IC">
           <span>Immaculate Conception</span><small>Norwood Park</small>
         </button>
         <button class="opt mapc" data-school="juliana" aria-pressed="false">
@@ -187,7 +189,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=35"></script>
-<script type="module" src="./game.js?v=35"></script>
+<script src="./vendor/peerjs.min.js?v=36"></script>
+<script type="module" src="./game.js?v=36"></script>
 </body>
 </html>

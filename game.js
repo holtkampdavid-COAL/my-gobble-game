@@ -1,14 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=35';
+import { CanvasView, paintRoads } from './canvas-view.js?v=36';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=35';
-import { Cloud } from './cloud.js?v=35';
-import qrcode from './vendor/qrcode.mjs?v=35';
-import {streets, rail, parks, sites} from './ic-geo.js?v=35';
-import {campus, cowboyHat, paintCampus, landmarks, parking, field} from './ic-campus.js?v=35';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=36';
+import { Cloud } from './cloud.js?v=36';
+import qrcode from './vendor/qrcode.mjs?v=36';
+import {streets, rail, parks, sites} from './ic-geo.js?v=36';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=36';
 
 import {places, models, stickers, campusGreens,
-  recreation, equipment, paintParks, railService} from './norwood.js?v=35';
+  recreation, equipment, paintParks, railService} from './norwood.js?v=36';
+
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=36';
+import {schoolHat} from './school-hats.js?v=36';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3009,7 +3012,7 @@ function holeMeshes(h){sharedMouthMats();
   for(const side of[-1,1]){const e={side,w:new THREE.Mesh(eyeGeo,EYE_MAT),i:new THREE.Mesh(irisGeo,irisMat),p:new THREE.Mesh(pupilGeo,PUPIL_MAT),g:new THREE.Mesh(pupilGeo,GLINT_MAT),
       l:new THREE.Mesh(lidGeo,lidMat),b:new THREE.Mesh(browGeo,browMat)};
     e.w.castShadow=true;eyes.add(e.w,e.i,e.p,e.g,e.l,e.b);E.push(e);}
-  if(h.human)eyes.add(cowboyHat());
+  eyes.add(schoolHat(schoolOf(h.color).id));
   const parts=[mask,well,floor,tongue,lips,lipIn,teeth,glow,eyes];
   let halo=null;if(!h.bot){halo=new THREE.Mesh(haloGeo,new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.5,depthWrite:false}));parts.push(halo);}
   for(const m of parts){m.frustumCulled=false;m.traverse(c=>c.frustumCulled=false);scene.add(m);}
@@ -3051,9 +3054,7 @@ function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
 }
 
 
-const BOTS=[['Muncher','#ff9f1c'],['Gulpy','#2ec4b6'],['Captain Crumb','#8e44ad'],['Snacky','#e71d36'],['Big Bertha','#3a86ff'],['Zoomer','#06d6a0'],['Chompy','#ffbe0b']];
-const COLORS=['#ff5a5f','#3a86ff','#8338ec','#06d6a0','#ffbe0b','#ff70a6','#fb5607'];
-let holes=[],player=null,mode='easy',roundLen=120,timeLeft=120,state='menu',myColor=COLORS[1],winBy='time',goal=1050,timeLen=120,raceT=0;
+let holes=[],player=null,mode='easy',roundLen=120,timeLeft=120,state='menu',myColor=schools[0].color,winBy='time',goal=1050,timeLen=120,raceT=0;
 /* ---- levels: growth fills a bar; size only changes on level-up ---- */
 // Reach the school at 420 points in a two-minute round.
 const LV_COST=L=>4*L;
@@ -3328,11 +3329,16 @@ function newGame(){
   player.realName=player.name;
   player.human=true;player.pid=MP.on?MP.me:'me';player.skin='classic';player.trail=SAVE.trail;holes.push(player);
   if(MP.on){
-    // Each device sees its own cowboy in blue. Swap the two roster colors to keep them distinct.
-    const assigned=MP.roster.find(r=>r.id===MP.me).color;
-    for(const r of MP.roster){if(r.id===MP.me)continue;const own=r.bot&&MP.host,h=mkHole(r.name,r.color===myColor?assigned:r.color,own);h.pid=r.id;h.human=!r.bot;h.skin='classic';h.trail=TRAILS[r.trail]?r.trail:'none';if(!own){h.net=true;h.buf=[];}holes.push(h);}}
-  else{const pool=BOTS.filter(b=>b[1]!==myColor).sort(()=>Math.random()-.5).slice(0,3);
-  for(const[n,c]of pool)holes.push(mkHole(n,c,true));}
+    for(const r of MP.roster){
+      if(r.id===MP.me)continue;
+      const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);
+      h.pid=r.id;h.human=!r.bot;h.skin='classic';h.trail=TRAILS[r.trail]?r.trail:'none';
+      if(!own){h.net=true;h.buf=[];}
+      holes.push(h);
+    }
+  }else{
+    for(const bot of computerPlayers(holes))holes.push(mkHole(bot.name,bot.color,true));
+  }
   // Every phone knows the same starting positions, even before its first network update.
   if(MP.on)withSeed(MP.seed,()=>{for(const r of MP.roster)spawn(holes.find(h=>h.pid===r.id));});
   else for(const h of holes)spawn(h);
@@ -3923,7 +3929,7 @@ function syncScene(now,dt){
   // holes & labels
   const lead=rank()[0];
   for(const h of holes){syncHole(h,now);if(state==='play'&&introT<=0)trailEmit(h,dt);
-    if(state==='play'&&h.alive&&h.m){const s=toScreen(h.x,h.r*(h.human?1.6:1.02),h.y-h.r*(h.human?1.5:.95));
+    if(state==='play'&&h.alive&&h.m){const s=toScreen(h.x,h.r*1.64,h.y-h.r*1.53);
       if(s){const m=h.m,el=m.el;
         const name=h.name;if(m.nm._t!==name){m.nm.textContent=name;m.nm._t=name;}
         const lvl=h.lvl,prog=lvProg(h);
@@ -3984,7 +3990,7 @@ function frame(now){
     for(const im of imeshes)im.count=im.slots.length;
     if (!paused) watchQuality(dt);
   } else {
-    canvasView.draw(camera, PITCH, gcv, W, CITYGEO?.outer || '#83c98a', objs, holes, COLORS, STAR, starSize());
+    canvasView.draw(camera, PITCH, gcv, W, CITYGEO?.outer || '#83c98a', objs, holes, STAR, starSize());
   }
   requestAnimationFrame(frame);
 }
@@ -4164,7 +4170,30 @@ updCoins();
 
 
 function optGroup(id,fn){const el=$(id);el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{el.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');fn(b.dataset.v);});}
-$('menu').style.setProperty('--hc',myColor);
+// A mascot works in any school area. Keep the choice on this device.
+function chooseHole(school){
+  myColor=school.color;
+  $('aimg').src=school.image;
+  for(const button of $('pickHole').children){
+    button.setAttribute('aria-pressed',String(button.dataset.hole===school.id));
+  }
+}
+for(const school of schools){
+  const button=document.createElement('button');
+  button.dataset.hole=school.id;
+  button.setAttribute('aria-label',school.name+' '+school.team);
+  button.style.setProperty('--team',school.color);
+  button.innerHTML='<img alt="" draggable="false"><small>'+school.short+'</small>'+school.team;
+  button.firstChild.src=school.image;
+  button.onclick=()=>{
+    chooseHole(school);
+    try{localStorage.setItem('gobbleHole',school.id);}catch(e){}
+  };
+  $('pickHole').appendChild(button);
+}
+let savedHole;
+try{savedHole=localStorage.getItem('gobbleHole');}catch(e){}
+chooseHole(schools.find(s=>s.id===savedHole)||schools[0]);
 const FUN_NAMES=['Chompy','Munchy','Gulpy','Nom Nom','Biggie','Slurpy','Crumbs','Snacky','Zoomer','Gobbles','Burpy','Tummy','Chewy','Mega Mouth','Hungry Hank','Dizzy'];
 $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.length)];$('name').value=n.length<9&&Math.random()<.4?n+' '+(2+Math.floor(Math.random()*98)):n;};
 optGroup('modes',v=>mode=v);
@@ -4194,7 +4223,7 @@ function showSchool(){
   for(const tile of schoolTiles){
     const active=tile.dataset.school===selectedSchool;
     tile.classList.toggle('on',active);tile.setAttribute('aria-pressed',String(active));
-    if(active)$('schoolInfo').textContent=ready?'Start on Talcott. Find the school, church and train!':
+    if(active)$('schoolInfo').textContent=ready?'Play as the '+schoolOf(myColor).team+' in Norwood Park. Find the school, church and train!':
       tile.querySelector('span').textContent+' is coming soon. Pick IC to play today.';
   }
   $('go3').disabled=!ready||(!physReady&&!menuFriends);
@@ -4203,20 +4232,25 @@ function showSchool(){
 for(const tile of schoolTiles)tile.onclick=()=>{selectedSchool=tile.dataset.school;showSchool();};
 function menuStep(n){
   const m=$('menu');m.dataset.step=n;m.scrollTop=0;
+  $('step2').scrollTop=0;
+  $('next2').textContent=inviteCode?'Join game':QM.pending?'Find players':'NEXT';
   showSchool();
 }
+let inviteCode='';
 $('play').onclick=()=>{initAudio();menuFriends=false;menuStep(2);};
 const QM={on:false,lobby:null,timer:0,view:null,busy:false,startAt:0,lastJoin:'',going:false,pending:false};
-$('mpBtn').onclick=()=>{initAudio();menuFriends=true;
-  if(Cloud.on){QM.pending=true;nameReady(true).then(ok=>{if(ok){QM.pending=false;qmStart();}else menuStep(2);});return;}   // home server: straight into the lobby (after a name)
-  menuStep(2);};
-$('back2').onclick=()=>{QM.pending=false;menuStep(1);};
+$('mpBtn').onclick=()=>{initAudio();menuFriends=true;QM.pending=Cloud.on;menuStep(2);};
+$('back2').onclick=()=>{QM.pending=false;inviteCode='';menuStep(1);};
 // everyone types a name before playing (it is their name on the champions board)
 const nameOk=()=>{const n=$('name').value.trim();return n.length>=2&&n.toLowerCase()!=='me';};
 function nameShake(){const pinOn=!$('namePin').classList.contains('hidden'),i=pinOn?$('namePinIn'):$('name');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
 function needName(){const el=$('nameMsg'),i=$('name');el.className='namemsg bad';el.textContent='Type your name first (at least 2 letters).';
   i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
-$('next2').onclick=async()=>{if(!nameOk())return needName();if(!(await nameReady()))return nameShake();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}menuStep(3);};
+$('next2').onclick=async()=>{if(!nameOk())return needName();if(!(await nameReady()))return nameShake();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);
+  if(inviteCode){menuStep(1);mpOpen(inviteCode);inviteCode='';return;}
+  if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}
+  menuStep(3);
+};
 $('back3').onclick=()=>menuStep(2);
 $('go3').onclick=async()=>{if(selectedSchool!=='ic')return;if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
 
@@ -4293,7 +4327,7 @@ function mpHandle(m,from){if(!MP.on||!m||typeof m!=='object')return;
   case 'bye':mpDropped('The host left the game.');break;
   }}
 function mpAddGuest(id,m){if(MP.lobby.some(p=>p.id===id))return;if(MP.lobby.length>=MP_MAX){MP.net.to(id,{t:'full'});MP.net.kick(id);return;}
-  const used=new Set(MP.lobby.map(p=>p.color));let color=COLORS.includes(m.color)&&!used.has(m.color)?m.color:COLORS.find(c=>!used.has(c));
+  const color=schoolOf(m.color).color;
   const name=String(m.name||'Player').trim().slice(0,12)||'Player';
   MP.lobby.push({id,name,color,skin:'classic',trail:TRAILS[m.trail]?m.trail:'none'});mpLobbyChanged();}
 function mpLobbyChanged(){MP.net.all({t:'lobby',players:MP.lobby});mpRenderLobby();}
@@ -4302,13 +4336,12 @@ function mpGuestLeft(id){const p=MP.lobby.find(x=>x.id===id);MP.lobby=MP.lobby.f
   else if(p)mpLobbyChanged();}
 function mpStartRound(){if(!MP.host)return;
   const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,skin:p.skin,trail:p.trail,bot:false}));
-  if($('mpBots').checked){const used=new Set(roster.map(r=>r.color)),pool=BOTS.filter(b=>!used.has(b[1])).sort(()=>Math.random()-.5);
-    for(let i=0;roster.length<4&&i<pool.length;i++)roster.push({id:'bot'+i,name:pool[i][0],color:pool[i][1],bot:true});}
+  if($('mpBots').checked)roster.push(...computerPlayers(schoolRoster(roster,MP.me)));
   const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode,winBy,timeLen,goal,pmul:PMUL,roster};
   MP.net.all(m);mpBegin(m);}
 function mpBegin(m){if(!MP.saved)MP.saved={cityId,mode,winBy,timeLen,goal,PMUL};
   cityId=CITIES[m.city]?m.city:'ic';city=CITIES[cityId];mode=m.mode==='normal'?'normal':'easy';winBy=m.winBy==='score'?'score':'time';
-  timeLen=+m.timeLen||120;goal=+m.goal||1050;PMUL=+m.pmul||1;MP.seed=m.seed>>>0;MP.roster=m.roster;MP.table.clear();MP.sendT=0;MP.starGone=0;
+  timeLen=+m.timeLen||120;goal=+m.goal||1050;PMUL=+m.pmul||1;MP.seed=m.seed>>>0;MP.roster=schoolRoster(m.roster,MP.me);MP.table.clear();MP.sendT=0;MP.starGone=0;
   if(!MP.roster.some(r=>r.id===MP.me))return;
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(QM.on)qmStop(false);
@@ -4334,7 +4367,7 @@ async function mpShareInvite(){const url=mpInviteUrl(),b=$('mpShare');
   try{await navigator.clipboard.writeText(url);b.textContent='Link copied!';setTimeout(()=>b.textContent='Send invite link',1800);}catch(e){mpErr(url);}}
 function mpOpen(code){mpErr('');mpView(MP.on?'room':'home');if(code)$('mpCode').value=cleanCode(code);$('mp').classList.remove('hidden');}
 function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
-  $('mpList').innerHTML=MP.lobby.map(p=>`<div class="${p.id===MP.me?'me':''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span><span>${p.id==='host'?'host':p.id===MP.me?'you':''}</span></div>`).join('')+
+  $('mpList').innerHTML=schoolRoster(MP.lobby,MP.me).map(p=>`<div class="${p.id===MP.me?'me':''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · ${schoolOf(p.color).team}</span><span>${p.id==='host'?'host':p.id===MP.me?'you':''}</span></div>`).join('')+
     Array.from({length:MP_MAX-MP.lobby.length},()=>'<div class="empty"><span>Open spot</span></div>').join('');
   $('mpHint').textContent=MP.host?'Friends can scan this with their camera, or open the game, tap Play with friends, and enter the code.':'You\'re in! Waiting for the host to start…';
   const showInvite=MP.host&&!!MP.net;$('mpQr').classList.toggle('hidden',!showInvite);$('mpShare').classList.toggle('hidden',!showInvite);
@@ -4388,7 +4421,8 @@ function qmUpdate(v){if(!QM.on||!v||QM.going)return;
       .catch(()=>{n.close();QM.busy=false;QM.lastJoin='';});}
   qmRender();}
 function qmRender(){const v=QM.view;if(!v)return;
-  $('qmList').innerHTML=v.players.map(p=>`<div class="${p.you?'me':''}"><span><span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}</span><span>${p.you?'you':p.host?'host':''}</span></div>`).join('')+
+  const players=v.players.map((p,id)=>({...p,id}));
+  $('qmList').innerHTML=schoolRoster(players,players.find(p=>p.you)?.id).map(p=>`<div class="${p.you?'me':''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · ${schoolOf(p.color).team}</span><span>${p.you?'you':p.host?'host':''}</span></div>`).join('')+
     Array.from({length:v.max-v.players.length},()=>'<div class="empty"><span>Looking for players…</span></div>').join('');
   const n=v.players.length,left=QM.startAt?Math.max(0,Math.ceil((QM.startAt-performance.now())/1000)):null;
   qmShow(n<2?'Waiting for more players…':left>0?'Starting in '+left+'…':'Starting!');
@@ -4410,7 +4444,7 @@ function qmBanner(){if(!Cloud.on||QM.on||state!=='menu'||$('menu').classList.con
 setInterval(qmBanner,5000);
 $('qmBanner').onclick=()=>$('mpBtn').onclick();
 addEventListener('pagehide',()=>{if(MP.net)MP.net.close();});
-{const j=new URLSearchParams(location.search).get('join');if(j&&!BG)mpOpen(j);}
+{const j=new URLSearchParams(location.search).get('join');if(j&&!BG){inviteCode=cleanCode(j);menuFriends=true;menuStep(2);}}
 
 menuBackdrop();cam.D=targetD(55);
 RAPIER.init().then(()=>{physReady=true;$('play').disabled=false;$('play').textContent='PLAY!';menuStep($('menu').dataset.step);}).catch(()=>{$('play').textContent='Physics failed to load — try reloading';});

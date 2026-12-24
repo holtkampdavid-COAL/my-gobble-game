@@ -24,6 +24,7 @@ def check_view(page, url):
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_function("window.__t && !document.querySelector('#play').disabled", polling=100)
     assert page.locator('#modes, [data-v="easy"], [data-v="normal"]').count() == 0
+    assert page.locator('#pmul, #pmulV, [aria-label="Points boost"]').count() == 0
     assert page.locator('#wins .opt').count() == 2
     page.evaluate("""() => {
       document.querySelector('#play').click();

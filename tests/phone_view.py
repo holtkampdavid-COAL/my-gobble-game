@@ -1,0 +1,80 @@
+"""Run with Python Playwright and Chromium installed, from the repo root."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+
+def check_view(page, url):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(120_000)
+    # Step the game's clock independently of the speed of headless WebGL.
+    page.add_init_script("""
+        const raf = window.requestAnimationFrame;
+        window.requestAnimationFrame = cb => {
+          if (cb.name !== 'frame') return raf(cb);
+          window.drawTestFrame = cb;
+          return 1;
+        };
+    """)
+    page.goto(url, wait_until="domcontentloaded")
+    page.wait_for_function("window.__t && !document.querySelector('#play').disabled", polling=100)
+    page.evaluate("""() => {
+      document.querySelector('#play').click();
+      document.querySelector('#name').value = 'Camera test';
+      document.querySelector('#next2').click();
+      document.querySelector('#go3').click();
+    }""")
+    page.wait_for_function("!!__t.player", polling=100)
+    page.evaluate("""() => {
+      const t = __t;
+      if (!t.renderer) throw Error('WebGL is required for this test');
+      t.renderer.shadowMap.enabled = false;
+      window.inspectFrame = () => {
+        drawTestFrame(0);
+        const types = new Set(['bungalow','threeflat','victorian','shop','storefront','house','npSchool']);
+        const buildings = t.objs.filter(o => types.has(o.k) && !o.gone);
+        return {
+          distance: t.cam.D,
+          count: buildings.length,
+          changed: buildings.filter(o => o.im.geometry !== t.getGeo(o.k, o.v)).length,
+        };
+      };
+    }""")
+    assert page.evaluate("[15,21,26].map(__t.lvPts)") == [420, 840, 1655]
+    assert page.evaluate("__t.lvPts(30) <= 3000 && __t.lvPts(31) > 3000")
+    for level in (None, 1, 23, 32, 37):
+        if level:
+            page.evaluate("""level => {
+              const t = __t;
+              if (level === 1) t.tick(625);
+              t.setLevel(t.player, level);
+              t.tick(95);
+            }""", level)
+        frame = page.evaluate("inspectFrame()")
+        print(level or "flyover", frame)
+        assert frame["count"] > 0 and frame["changed"] == 0, frame
+        if level is None or level >= 23:
+            assert frame["distance"] > 1150, frame
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[1]
+    handler = partial(SimpleHTTPRequestHandler, directory=str(root))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = playwright.chromium.launch(
+            executable_path=which("chromium"), args=["--enable-unsafe-swiftshader"]
+        )
+        try:
+            phone = browser.new_page(viewport={"width": 390, "height": 844},
+                                     device_scale_factor=2, is_mobile=True, has_touch=True)
+            check_view(phone, f"http://127.0.0.1:{server.server_port}/")
+        finally:
+            browser.close()
+            server.shutdown()

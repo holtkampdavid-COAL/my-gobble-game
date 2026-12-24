@@ -16,3 +16,24 @@ The models in [ic-campus.js](ic-campus.js) interpret the school wings, church, g
 The school marks come from [Immaculate Conception](https://www.icchicago.org/custom/images/logo.png), [St. Juliana](https://www.stjuliana.org/pics/sjs_logo_color.png), [Queen of All Saints](https://www.qas-school.org/) and [St. Mary of the Woods](https://www.smowschool.org/pics/header_logo.png). They belong to their respective owners. This independent game is not affiliated with the schools.
 
 The four playable characters are original game models. The SMOW Knight draws on the “Little Knights” mark listed in the [school handbook](https://www.smowschool.org/pdf/2026-2027_Family_Handbook-2.pdf). The lineup image shows the four holes posed together on the in-game field.
+
+## Map size and phone view
+
+| Map | Boundary in game units | Land in square game units |
+| --- | ---: | ---: |
+| Gobble Town | 3,280 × 3,280 | 10.76 million |
+| Chicago | 3,280 × 3,280 | 7.59 million |
+| New York | 3,280 × 3,280 | 7.97 million |
+| IC / Norwood Park | 4,320 × 2,908 | 12.56 million |
+
+The three older maps use the version 32 boundaries. Land estimates for Chicago and New York count the game's 8 × 8 land cells, including parks and excluding water. IC spans the full width from north coordinate 706 to south coordinate 3,614. Only that rectangle is playable. Its area is about 17% larger than the original Gobble Town.
+
+At 3,000 points, version 37 reached level 39. Version 38 reaches level 30, keeping the camera closer. The level thresholds through 21 stay the same. IC and Norwood Park School still fit at 420 and 840 points respectively. The cost per level gradually returns to the original rate by level 26.
+
+Run `python tests/phone_view.py` from the project root with Python Playwright and Chromium installed to check the thresholds and full building meshes in the flyover and in high-level play.
+
+These test frames use a 390 × 844 phone viewport, the lowest automatic quality setting, and a simulated score of 3,000 at the same location. The camera follows the same player coordinates near Norwood Crossing. Its distance drops from 3,123 to 2,055 game units.
+
+| Version 37 | Version 38 |
+| --- | --- |
+| ![Previous view at 3,000 points](img/phone-v37.webp) | ![Revised view at 3,000 points](img/phone-v38.webp) |

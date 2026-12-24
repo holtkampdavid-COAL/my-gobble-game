@@ -1,4 +1,4 @@
-import {schools} from './schools.js?v=37';
+import {schools} from './schools.js?v=38';
 
 // Rasterize each model once per viewing angle, then draw the cached sprite as the camera moves.
 const angles = 8;
@@ -113,12 +113,14 @@ export class CanvasView {
   }
   resize(width,height) {
     this.width=width; this.height=height;
-    this.canvas.width=width; this.canvas.height=height;
+    const ratio=Math.min(window.devicePixelRatio||1,1.5,Math.max(1,Math.sqrt(1000000/(width*height))));
+    this.canvas.style.width=width+'px';this.canvas.style.height=height+'px';
+    this.canvas.width=Math.round(width*ratio);this.canvas.height=Math.round(height*ratio);
   }
   draw(camera, pitch, terrain, worldSize, outer, objects, holes, star, starRadius) {
     const ctx=this.ctx, h=this.height, w=h*camera.aspect;
     ctx.save();
-    ctx.scale(this.width/w,1);
+    ctx.scale(this.canvas.width/w,this.canvas.height/h);
     const lens=h/(2*Math.tan(camera.fov*Math.PI/360));
     const sin=Math.sin(pitch), cos=Math.cos(pitch);
     const eye=camera.position;

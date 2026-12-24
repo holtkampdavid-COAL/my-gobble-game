@@ -1,17 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=39';
+import { CanvasView, paintRoads } from './canvas-view.js?v=40';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=39';
-import { Cloud } from './cloud.js?v=39';
-import qrcode from './vendor/qrcode.mjs?v=39';
-import {streets, rail, parks, sites} from './ic-geo.js?v=39';
-import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=39';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=40';
+import { Cloud } from './cloud.js?v=40';
+import qrcode from './vendor/qrcode.mjs?v=40';
+import {streets, rail, parks, sites} from './ic-geo.js?v=40';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=40';
 
 import {places, models, stickers, campusGreens,
-  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=39';
+  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=40';
 
-import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=39';
-import {schoolHat} from './school-hats.js?v=39';
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=40';
+import {schoolHat} from './school-hats.js?v=40';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -3470,8 +3470,8 @@ function endGame(){
   state='over';clearBanners();resetStar();const rk=rank(),pos=rk.indexOf(player)+1;
   const medal=['1st','2nd','3rd'];
   $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
-  let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
-  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode:'normal',boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)});
+  let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
+  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode:'normal',boost:1,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)});
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   if(!MP.on&&pos===1)beatCity(cityId);
@@ -3630,7 +3630,7 @@ function deactivate(o){__dbg.deact++;const t=o.body.translation(),q=o.body.rotat
   else{o.pose={x:t.x,y:Math.max(t.y,.5),z:t.z,q:{x:q.x,y:q.y,z:q.z,w:q.w}};}
   setInst(o);}
 const BIG16=()=>.92*lvR(15),BIG21=()=>.92*lvR(20),BIG8=()=>.92*lvR(7),BIG13=()=>.92*lvR(12),BIG5=()=>.92*lvR(4),BIG11=()=>.92*lvR(10),BIG15=()=>.92*lvR(14),BIG20=()=>.92*lvR(19);   // too big for a level-10 / level-14 hole => level 11+ / 15+ item
-function creditEat(o,h){__dbg.eat++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(PMUL*(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0)));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
+function creditEat(o,h){__dbg.eat++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
   if(h===player){if(o.k==='icChurch'||o.k==='icSchool')roundNews.push((o.k==='icChurch'?'IC Church':'IC School')+' +'+pv+'!');
     sfx(o.r);rewardsEat(o,h);if(!pend.pts)pend.t=.4;pend.pts+=pv;if(o.r>30){buzz(25);shake=Math.min(8,o.r*.07);}}}
 function nearestHole(o){let best=null,bd=1e9;for(const h of holes){if(!h.alive)continue;const d=Math.hypot(h.x-o.x,h.y-o.y)-h.r;if(d<bd){bd=d;best=h;}}return[best,bd];}
@@ -4143,7 +4143,7 @@ function burp(size){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscil
   const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=28;lg.gain.value=.12;lfo.connect(lg).connect(v.gain);
   o.connect(f).connect(v).connect(AC.destination);o.start(t);o.stop(t+.5);lfo.start(t);lfo.stop(t+.5);}
 // end of a round: coins, city stars, dailies
-function rewardsEnd(pos,rk){const base=Math.round(player.score/(40*(PMUL||1))),bonus=[25,12,6,0][pos-1]||0,earn=Math.max(5,Math.min(150,base)+bonus);SAVE.coins+=earn;
+function rewardsEnd(pos,rk){const base=Math.round(player.score/40),bonus=[25,12,6,0][pos-1]||0,earn=Math.max(5,Math.min(150,base)+bonus);SAVE.coins+=earn;
   let stars=0;if(!MP.on&&pos===1){const second=rk[1]?Math.max(1,rk[1].score):1,ratio=player.score/second;stars=ratio>=2?3:ratio>=1.5?2:1;
     const was=SAVE.stars[cityId]||0;if(stars>was)SAVE.stars[cityId]=stars;dailyBump('win',cityId);}
   dailyBump('level',player.lvl);saveGame();
@@ -4167,7 +4167,7 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       return `<div class="xitem ${on?'on':''}"><div class="tv">${(k.cols||[]).map(c=>`<i style="background:${c}"></i>`).join('')}</div>${esc(k.name)}${btn}</div>`;}).join('')+'</div>';}
   if(xTab==='daily'){const L=dailyList(),n=new Date(),mid=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),hrs=Math.ceil((mid-n)/36e5);
     h=`<p class="xnote">New challenges in ${hrs} h. Finish all 3 every day to grow your streak${SAVE.streak?' (now '+SAVE.streak+')':''}.</p>`+L.map(c=>`<div class="dch ${c.done?'done':''}">${esc(dailyText(c))}<small><span class="coin"></span>${c.coins}</small><div class="bar"><i style="width:${Math.round(c.prog/c.n*100)}%"></i></div></div>`).join('');}
-  if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best IC rounds without a points boost.</p><div id="xCities">Loading…</div>';
+  if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best IC rounds.</p><div id="xCities">Loading…</div>';
     const champs=L=>{const el=$('xChamps');if(!el)return;const P=L.points;
       el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
         <div class="how2">School won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;};
@@ -4242,9 +4242,6 @@ function updLen(){const sc=winBy==='score';$('goals').style.display=sc?'':'none'
 try{const a=localStorage.getItem('gobbleLen'),b=localStorage.getItem('gobbleGoal');if(a)$('lenR').value=a;if(b)$('goalR').value=b;}catch(e){}
 $('lenR').oninput=updLen;$('goalR').oninput=updLen;
 optGroup('wins',v=>{winBy=v;updLen();roundLen=v==='score'?2400:timeLen;});updLen();
-const PMULS=[1,1.5,2,3,4,5];let PMUL=1;
-function setPmul(i){PMUL=PMULS[i]||1;$('pmul').value=i;$('pmulV').textContent=PMUL+'×'+(PMUL>1?' faster':'');try{localStorage.setItem('gobblePmul',i);}catch(e){}}
-$('pmul').oninput=e=>setPmul(+e.target.value);try{setPmul(+localStorage.getItem('gobblePmul')||0);}catch(e){setPmul(0);}
 function showBest(){try{const b=+localStorage.getItem('gobblePhysBest');if(b)$('best').textContent='Best score: '+b;}catch(e){}}
 try{const n=localStorage.getItem('gobbleName');if(n&&n.trim()!=='Me')$('name').value=n;}catch(e){}showBest();
 // The start screen is three steps: 1 Play / Play with friends, 2 name + type of game, 3 school, then Play IC starts the game
@@ -4371,11 +4368,11 @@ function mpGuestLeft(id){const p=MP.lobby.find(x=>x.id===id);MP.lobby=MP.lobby.f
 function mpStartRound(){if(!MP.host)return;
   const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,skin:p.skin,trail:p.trail,bot:false}));
   if($('mpBots').checked)roster.push(...computerPlayers(schoolRoster(roster,MP.me)));
-  const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode:'normal',winBy,timeLen,goal,pmul:PMUL,roster};
+  const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode:'normal',winBy,timeLen,goal,pmul:1,roster};
   MP.net.all(m);mpBegin(m);}
-function mpBegin(m){if(!MP.saved)MP.saved={cityId,winBy,timeLen,goal,PMUL};
+function mpBegin(m){if(!MP.saved)MP.saved={cityId,winBy,timeLen,goal};
   cityId=CITIES[m.city]?m.city:'ic';city=CITIES[cityId];winBy=m.winBy==='score'?'score':'time';
-  timeLen=+m.timeLen||120;goal=+m.goal||1050;PMUL=+m.pmul||1;MP.seed=m.seed>>>0;MP.roster=schoolRoster(m.roster,MP.me);MP.table.clear();MP.sendT=0;MP.starGone=0;
+  timeLen=+m.timeLen||120;goal=+m.goal||1050;MP.seed=m.seed>>>0;MP.roster=schoolRoster(m.roster,MP.me);MP.table.clear();MP.sendT=0;MP.starGone=0;
   if(!MP.roster.some(r=>r.id===MP.me))return;
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(QM.on)qmStop(false);
@@ -4386,7 +4383,7 @@ function mpOverButtons(){const a=$('again'),b=$('toMenu');
 function mpLeave(){if(!MP.net)return;const n=MP.net;MP.net=null;
   if(MP.host){n.all({t:'bye'});setTimeout(()=>n.close(),250);}else n.close();
   MP.on=false;MP.host=false;MP.lobby=[];MP.roster=[];MP.table.clear();
-  if(MP.saved){({cityId,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")menuBackdrop();}
+  if(MP.saved){({cityId,winBy,timeLen,goal}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")menuBackdrop();}
   $('restart').classList.remove('hidden');mpOverButtons();}
 function mpDropped(msg){if(!MP.on)return;mpLeave();
   if(QM.on&&state==='menu')return;   // in the lobby: the server hands out the next room

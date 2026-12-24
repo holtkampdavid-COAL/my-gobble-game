@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import {cowboyHat} from './ic-campus.js?v=39';
+import {cowboyHat} from './ic-campus.js?v=40';
 
 const hats=new Map();
 const navy='#102350',gold='#ffbb24',lemon='#fff277',steel='#d6eeff',blue='#63d9ff';

@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#1d2450">
 <meta name="description" content="Choose a Cowboy, Trojan, Saint or Knight on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
 <link rel="icon" href="./img/ic-cowboy.webp" type="image/webp">
-<link rel="icon" href="./img/icon-192.png?v=40" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=40">
+<link rel="icon" href="./img/icon-192.png?v=41" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=41">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
 <title>Gobble Town</title>
@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=40;
+window.APP_V=41;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=40">
+<link rel="stylesheet" href="./game.css?v=41">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -104,17 +104,17 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <h2 class="stitle">Pick a school area</h2>
       <div class="maps" id="schoolMaps" role="group" aria-label="School areas">
         <button class="opt mapc on" data-school="ic" aria-pressed="true">
-          <img src="img/ic-campus.webp?v=40" alt=""><img class="badge" src="img/ic.png" alt="IC">
+          <img src="img/ic-campus.webp?v=41" alt=""><img class="badge" src="img/ic.png" alt="IC">
           <span>Immaculate Conception</span><small>Norwood Park</small>
         </button>
         <button class="opt mapc" data-school="juliana" aria-pressed="false">
-          <img src="img/sj.png" alt=""><span>St. Juliana</span><small>Coming soon</small>
+          <img src="img/sj.png" alt=""><span>St. Juliana</span><small>Edison Park</small>
         </button>
         <button class="opt mapc" data-school="queens" aria-pressed="false">
-          <img src="img/qas.webp" alt=""><span>Queen of All Saints</span><small>Coming soon</small>
+          <img src="img/qas.webp" alt=""><span>Queen of All Saints</span><small>Sauganash</small>
         </button>
         <button class="opt mapc" data-school="smow" aria-pressed="false">
-          <img src="img/smow.png" alt=""><span>St. Mary of the Woods</span><small>SMOW · Coming soon</small>
+          <img src="img/smow.png" alt=""><span>St. Mary of the Woods</span><small>Wildwood</small>
         </button>
       </div>
       <p id="schoolInfo" aria-live="polite"></p>
@@ -182,7 +182,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=40"></script>
-<script type="module" src="./game.js?v=40"></script>
+<script src="./vendor/peerjs.min.js?v=41"></script>
+<script type="module" src="./game.js?v=41"></script>
 </body>
 </html>

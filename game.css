@@ -390,7 +390,7 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #menu #schoolMaps [data-school="smow"] img{background:#ccdeee}
 #menu #schoolMaps img.badge{position:absolute;width:40px;height:40px;left:6px;top:6px;border:2px solid white;border-radius:50%}
 #menu #schoolMaps .mapc span{font-size:clamp(14px,3.9vw,18px);white-space:normal;padding:4px 2px 0;line-height:1.05;flex:1}
-#menu #schoolMaps small{font:bold 11px system-ui;color:#415371;padding:3px 1px 6px}
+#menu #schoolMaps small{font:750 clamp(12px,3.4vw,14px) system-ui;color:#415371;padding:3px 1px 6px}
 #menu #schoolMaps .on small{color:#162448}
 #schoolInfo{text-align:center;font-size:14px;font-weight:750;color:#243859;margin:12px auto 0;max-width:345px;line-height:1.25}
 #menu #go3{margin:10px auto 14px}

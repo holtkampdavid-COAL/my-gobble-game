@@ -23,6 +23,8 @@ def check_view(page, url):
     """)
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_function("window.__t && !document.querySelector('#play').disabled", polling=100)
+    assert page.locator('#modes, [data-v="easy"], [data-v="normal"]').count() == 0
+    assert page.locator('#wins .opt').count() == 2
     page.evaluate("""() => {
       document.querySelector('#play').click();
       document.querySelector('#name').value = 'Camera test';
@@ -36,30 +38,50 @@ def check_view(page, url):
       t.renderer.shadowMap.enabled = false;
       window.inspectFrame = () => {
         drawTestFrame(0);
-        const types = new Set(['bungalow','threeflat','victorian','shop','storefront','house','npSchool']);
-        const buildings = t.objs.filter(o => types.has(o.k) && !o.gone);
+        const types = new Set(['bungalow','threeflat','victorian','shop','storefront','house','npSchool','tree','bush']);
+        const models = t.objs.filter(o => types.has(o.k) && !o.gone);
         return {
           distance: t.cam.D,
-          count: buildings.length,
-          changed: buildings.filter(o => o.im.geometry !== t.getGeo(o.k, o.v)).length,
+          count: models.length,
+          props: t.objs.filter(o => o.r < 8 && o.im.visible).length,
+          changed: models.filter(o => o.im.geometry !== t.getGeo(o.k, o.v)).length,
         };
       };
     }""")
     assert page.evaluate("[15,21,26].map(__t.lvPts)") == [420, 840, 1655]
     assert page.evaluate("__t.lvPts(30) <= 3000 && __t.lvPts(31) > 3000")
-    for level in (None, 1, 23, 32, 37):
-        if level:
-            page.evaluate("""level => {
-              const t = __t;
-              if (level === 1) t.tick(625);
-              t.setLevel(t.player, level);
-              t.tick(95);
-            }""", level)
+
+    def inspect(label):
         frame = page.evaluate("inspectFrame()")
-        print(level or "flyover", frame)
-        assert frame["count"] > 0 and frame["changed"] == 0, frame
-        if level is None or level >= 23:
-            assert frame["distance"] > 1150, frame
+        print(label, frame)
+        assert frame["count"] > 0 and frame["changed"] == 0 and frame["props"] > 0, frame
+        return frame["distance"]
+
+    assert inspect("opening") > 1600
+    # Sample both rises between opponents, then land on the player.
+    for ticks in (248, 143):
+        page.evaluate("n => __t.tick(n)", ticks)
+        assert inspect("flight") <= 1210
+    page.evaluate("__t.tick(234)")
+    for level in (1, 23, 32, 37):
+        page.evaluate("""level => {
+          __t.setLevel(__t.player, level);
+          __t.tick(95);
+        }""", level)
+        distance = inspect(level)
+        if level >= 23:
+            assert distance > 1150
+
+    # The player can be eaten under the only available rules.
+    assert page.evaluate("""() => {
+      const t = __t, bot = t.holes.find(h => h.bot);
+      t.holes.forEach((h,i) => Object.assign(h, {alive:true, starT:0, x:400+i*800, y:1800}));
+      t.setLevel(t.player, 1);
+      t.setLevel(bot, 15);
+      bot.x = t.player.x;
+      t.tick(1);
+      return !t.player.alive && t.player.respawn > 0;
+    }""")
     assert not errors, errors
 
 

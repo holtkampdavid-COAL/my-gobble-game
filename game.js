@@ -1,17 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=38';
+import { CanvasView, paintRoads } from './canvas-view.js?v=39';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=38';
-import { Cloud } from './cloud.js?v=38';
-import qrcode from './vendor/qrcode.mjs?v=38';
-import {streets, rail, parks, sites} from './ic-geo.js?v=38';
-import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=38';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=39';
+import { Cloud } from './cloud.js?v=39';
+import qrcode from './vendor/qrcode.mjs?v=39';
+import {streets, rail, parks, sites} from './ic-geo.js?v=39';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=39';
 
 import {places, models, stickers, campusGreens,
-  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=38';
+  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=39';
 
-import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=38';
-import {schoolHat} from './school-hats.js?v=38';
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=39';
+import {schoolHat} from './school-hats.js?v=39';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -2859,31 +2859,17 @@ let imeshes=[];
 const dirty=new Set();
 let meshByKind=new Map();
 const ZERO_M=new THREE.Matrix4().compose(new THREE.Vector3(0,-9999,0),new THREE.Quaternion(),new THREE.Vector3(0,0,0));
-// Buildings use their original geometry at every distance. Only foliage
-// gets a cheaper mesh during the wide establishing shot.
-const crownCache=new Map();
-function tourCrown(k,v){
-  const key=k+'|'+v;
-  if(!crownCache.has(key)){
-    const {w,h}=T[k],p=new Parts();
-    p.ball(w/2,v%2?'#599646':'#80af58',0,h*.62,0,0);
-    crownCache.set(key,p.build());
-  }
-  return crownCache.get(key);
-}
+// Use the same geometry and visibility rules during the tour and the round.
 const viewFrustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4(),bound=new THREE.Sphere();
 function prepareView(){
-  const overview=state==='play' && introT>0 && cam.D>1150;
   camera.updateMatrixWorld();
   viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const im of imeshes){
     const src=im.worldMatrices;
     const dst=im.instanceMatrix.array;
-    if(im.tourCrown)im.geometry=overview?im.tourCrown:im.fullCrown;
     let offset=0;
     for(let i=0;i<im.slots.length;i++){
       const o=im.slots[i],j=i*16;
-      if(overview&&cam.D>1600&&o.r<8)continue;
       bound.center.set(src[j+12],src[j+13]+o.h/2,src[j+14]);
       bound.radius=o.r*1.5+o.h;
       if(!viewFrustum.intersectsSphere(bound))continue;
@@ -2909,10 +2895,6 @@ function buildInstances(){
     // Keep simulation slots stable as the visible subset changes each frame.
     if(renderer){
       im.worldMatrices=new Float32Array(cap*16);
-      if(k==='tree'||k==='bush'){
-        im.fullCrown=im.geometry;
-        im.tourCrown=tourCrown(k,+v);
-      }
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
     list.forEach((o,i)=>{o.im=im;o.ii=i;setInst(o);});
@@ -3089,7 +3071,7 @@ function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
 }
 
 
-let holes=[],player=null,mode='easy',roundLen=120,timeLeft=120,state='menu',myColor=schools[0].color,winBy='time',goal=1050,timeLen=120,raceT=0;
+let holes=[],player=null,roundLen=120,timeLeft=120,state='menu',myColor=schools[0].color,winBy='time',goal=1050,timeLen=120,raceT=0;
 /* ---- levels: growth fills a bar; size only changes on level-up ---- */
 // Keep IC at 420 points and Norwood Park School at 840. Gradually return
 // to the original 10 points per level number after those school milestones.
@@ -3106,7 +3088,7 @@ function setLevel(h,L){h.lvl=Math.max(1,L);h.xp=lvPts(h.lvl);h.r=h.rTo=lvR(h.lvl
 function grow(h,pts){h.xp+=pts;const L=lvOf(h.xp);
   if(L>h.lvl){h.lvl=L;h.rFrom=h.r;h.rTo=lvR(L);h.lvT=0;h.chomp=1;
     if(h===player){addPopup(h.x,h.y,'LEVEL UP!','#ffd23a',h);lvlSound();buzz(30);shake=Math.max(shake,6);}}}
-function mkHole(name,color,bot){return{xp:0,lvl:1,rTo:R0,rFrom:R0,lvT:1,name,color,bot,x:0,y:0,r:R0,score:0,alive:true,respawn:0,dx:0,dy:0,think:0,target:null,wx:0,wy:0,spd:bot?(mode==='easy'?rnd(.82,1):rnd(.95,1)):1};}
+function mkHole(name,color,bot){return{xp:0,lvl:1,rTo:R0,rFrom:R0,lvT:1,name,color,bot,x:0,y:0,r:R0,score:0,alive:true,respawn:0,dx:0,dy:0,think:0,target:null,wx:0,wy:0,spd:bot?rnd(.95,1):1};}
 function spawn(h){
   if(!h.placed&&((!MP.on&&h===player)||(MP.on&&h.pid===MP.roster[0].id))){h.placed=true;h.x=1235;h.y=2822;h.alive=true;h.target=null;return;}
   for(let t=0;t<60;t++){const p=randRoadPt();if(!p)break;const[x,y]=p;if(x<120||y<NORTH+120||x>W-120||y>SOUTH-120)continue;h.x=x;h.y=y;
@@ -3370,12 +3352,12 @@ function newGame(){
   if(MP.on){const me=MP.roster.find(r=>r.id===MP.me);player=mkHole(me.name,myColor,false);}
   else player=mkHole(($('name').value||'Me').trim().slice(0,12)||'Me',myColor,false);
   player.realName=player.name;
-  player.human=true;player.pid=MP.on?MP.me:'me';player.skin='classic';player.trail=SAVE.trail;holes.push(player);
+  player.pid=MP.on?MP.me:'me';player.skin='classic';player.trail=SAVE.trail;holes.push(player);
   if(MP.on){
     for(const r of MP.roster){
       if(r.id===MP.me)continue;
       const own=r.bot&&MP.host,h=mkHole(r.name,r.color,own);
-      h.pid=r.id;h.human=!r.bot;h.skin='classic';h.trail=TRAILS[r.trail]?r.trail:'none';
+      h.pid=r.id;h.skin='classic';h.trail=TRAILS[r.trail]?r.trail:'none';
       if(!own){h.net=true;h.buf=[];}
       holes.push(h);
     }
@@ -3460,7 +3442,10 @@ function placeIntroCamera(){
   // At the near corners the ground trapezoid is narrower. Move closer so the hole stays in shot.
   const sideRoom=Math.min(x,W-x)/(foot.halfWidth-.84*foot.nearHalfWidth);
   const travel=Math.hypot(to.x-from.x,to.y-from.y);
-  const lift=4*glide*(1-glide)*travel*.27;
+  // Retain the wide opening, but don't let a long trip across the map
+  // pull the camera far above the rooftops again between stops.
+  const rise=leg===0?travel*.27:Math.min(travel*.27,visitD*.12);
+  const lift=4*glide*(1-glide)*rise;
   cam.D=Math.min(fit,Math.max(1,sideRoom),mix(mix(visitD,overviewD,opening),followD,landing)+lift);
   [cam.x,cam.y]=introCameraTarget(cam.D,x,y,foot);
 }
@@ -3486,7 +3471,7 @@ function endGame(){
   const medal=['1st','2nd','3rd'];
   $('place').textContent=pos===1?'You WON!':'You got '+(medal[pos-1]||pos+'th')+'!';
   let best=0;try{best=+localStorage.getItem('gobblePhysBest')||0;if(PMUL!==1)best=1e9;else if(player.score>best){localStorage.setItem('gobblePhysBest',player.score);cloudDirty();}}catch(e){}
-  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode,boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)});
+  Cloud.score({city:cityId,score:player.score,place:pos,players:holes.length,mode:'normal',boost:PMUL,friends:MP.on,name:player.realName||player.name,secs:Math.round(raceT)});
   const rt=Math.round(raceT),rts=Math.floor(rt/60)+':'+String(rt%60).padStart(2,'0');
   $('overSub').textContent=winBy==='score'?(rk[0]===player?'You reached '+goal+' pts in '+rts+'!':esc(rk[0].name)+' reached '+goal+' first ('+rts+') · you had '+player.score):player.score>best&&best>0?'New best score: '+player.score+'!':'Your score: '+player.score+' pts';
   if(!MP.on&&pos===1)beatCity(cityId);
@@ -3515,19 +3500,19 @@ function clearPopups(){for(const p of popups)p.el.remove();popups=[];}
 /* ================= AI ================= */
 function think(b){
   let fx=0,fy=0,bestT=null,bestS=0;
-  if(b.starT>0){let bt=null,bd=1e9;for(const h of holes){if(h===b||!h.alive||h.starT>0||(mode==='easy'&&h.human))continue;const d=Math.hypot(h.x-b.x,h.y-b.y);if(d<bd&&d<1100){bd=d;bt=h;}}if(bt){b.target=bt;return;}}
+  if(b.starT>0){let bt=null,bd=1e9;for(const h of holes){if(h===b||!h.alive||h.starT>0)continue;const d=Math.hypot(h.x-b.x,h.y-b.y);if(d<bd&&d<1100){bd=d;bt=h;}}if(bt){b.target=bt;return;}}
   for(const h of holes){if(h===b||!h.alive)continue;const dx=h.x-b.x,dy=h.y-b.y,d=Math.hypot(dx,dy)||1;
     if(!(b.starT>0)&&((h.r>b.r*1.15&&d<h.r+230)||(h.starT>0&&d<h.r+420))){fx-=dx/d*(h.r+230-d);fy-=dy/d*(h.r+230-d);}
-    else if(b.r>h.r*1.15&&!(h.starT>0)&&d<340&&!(mode==='easy'&&h.human)){const s=(30+h.r)/(d+40);if(s>bestS){bestS=s;bestT=h;}}}
+    else if(b.r>h.r*1.15&&!(h.starT>0)&&d<340){const s=(30+h.r)/(d+40);if(s>bestS){bestS=s;bestT=h;}}}
   if(fx||fy){const m=Math.hypot(fx,fy);b.dx=fx/m;b.dy=fy/m;b.target=null;return;}
-  if(STAR&&STAR.age>(mode==='easy'?5:2)){const d=Math.hypot(STAR.x-b.x,STAR.y-b.y);if(d<1300&&Math.random()<(mode==='easy'?.6:.9)){b.target={x:STAR.x,y:STAR.y};return;}}
-  if(bestT&&Math.random()<(mode==='easy'?.6:.85)){b.target=bestT;return;}
+  if(STAR&&STAR.age>2){const d=Math.hypot(STAR.x-b.x,STAR.y-b.y);if(d<1300&&Math.random()<.9){b.target={x:STAR.x,y:STAR.y};return;}}
+  if(bestT&&Math.random()<.85){b.target=bestT;return;}
   // head for the richest nearby patch of food it can actually swallow (value-weighted centroid of a grid cell)
   const lim=b.rTo*.9,cs=Math.max(44,b.r*1.7),cells=new Map(),b5=BIG5(),b11=BIG11(),b15=BIG15(),b20=BIG20(),b8=BIG8(),b13=BIG13(),b21=BIG21(),b16=BIG16();
   for(const o of objs){if(o.eaten||o.gone||o.fall||o.r>=lim)continue;const v=o.pts+(o.r>=b5?1:0)+(o.r>=b11?1:0)+(o.r>=b15?1:0)+(o.r>=b20?4:0)+(o.r>=b8?1:0)+(o.r>=b13?2:0)+(o.r>=b5?1:0)+(o.r>=b21?5:0)+(o.r>=b16?1:0),key=Math.floor(o.x/cs)*4096+Math.floor(o.y/cs);
     let c=cells.get(key);if(!c){c={v:0,x:0,y:0};cells.set(key,c);}c.v+=v;c.x+=o.x*v;c.y+=o.y*v;}
   let bc=null,bs=0;for(const c of cells.values()){const x=c.x/c.v,y=c.y/c.v,d=Math.hypot(x-b.x,y-b.y),s=c.v/(d+cs*1.5);if(s>bs){bs=s;bc={x,y};}}
-  if(bc&&Math.random()<(mode==='easy'?.7:.97)){b.target=bc;return;}
+  if(bc&&Math.random()<.97){b.target=bc;return;}
   b.target=null;if(Math.hypot(b.wx-b.x,b.wy-b.y)<60||!b.wx||Math.random()<.15){const p=randRoadPt()||[rnd(100,W-100),rnd(100,W-100)];b.wx=clamp(p[0],100,W-100);b.wy=clamp(p[1],100,W-100);}
   const dx=b.wx-b.x,dy=b.wy-b.y,m=Math.hypot(dx,dy)||1;b.dx=dx/m;b.dy=dy/m;
 }
@@ -3872,7 +3857,7 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);
         else{const tx=h.target.x-h.x,ty=h.target.y-h.y,m=Math.hypot(tx,ty)||1;dx=tx/m;dy=ty/m;if(m<3){dx=0;dy=0;}h.dx=dx;h.dy=dy;}}
       else{dx=h.dx;dy=h.dy;}
 
-      const mul=(mode==='easy'?.72:1)*h.spd;dx*=mul;dy*=mul;}
+      dx*=h.spd;dy*=h.spd;}
     else{[dx,dy]=inputDir();}
     h.mvx+=(dx-h.mvx)*Math.min(1,dt*6);h.mvy+=(dy-h.mvy)*Math.min(1,dt*6);
     if(h.lvT<1){h.lvT=Math.min(1,h.lvT+dt/.45);h.r=h.rFrom+(h.rTo-h.rFrom)*backOut(h.lvT);}
@@ -3886,7 +3871,7 @@ function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);
   for(const[k,em,txt]of UNL)if(!unlocked.has(k)&&T[k].r<player.rTo*.92){unlocked.add(k);toast(txt);chime();}
   starUpdate(dt);
   for(const a of holes)for(const b of holes){if(a===b||!a.alive||!b.alive||b.starT>0)continue;const sa=a.starT>0;if(!sa&&a.r<=b.r*1.15)continue;
-    if(mode==='easy'&&b.human)continue;if(b.net)continue;
+    if(b.net)continue;
     if(Math.hypot(a.x-b.x,a.y-b.y)<(sa?Math.max(a.r-b.r*.5,a.r*.7+b.r*.3):a.r-b.r*.5))eatHole(a,b);}
   runSpawner(dt);
   if(MP.on)mpTick(dt);
@@ -3981,7 +3966,7 @@ function syncScene(now,dt){
         let cls='hl',nx='';
         if(h===player){cls+=' me';const nu=UNL.find(u=>!unlocked.has(u[0]));nx='';}
         else if(player&&player.alive&&player.rTo>h.rTo*1.15){cls+=' prey';nx='EAT';}
-        else if(player&&mode==='normal'&&h.rTo>player.rTo*1.15){cls+=' danger';nx='RUN';}
+        else if(player&&h.rTo>player.rTo*1.15){cls+=' danger';nx='RUN';}
         if(el._c!==cls){el.className=cls;el._c=cls;}if(m.nx._t!==nx){m.nx.textContent=nx;m.nx._t=nx;}
         el.style.display='flex';el.style.transform=`translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;}
       else h.m.el.style.display='none';}}
@@ -4010,7 +3995,7 @@ function updateGhosts(dt){const h=player,want=new Set();
   for(const o of ghosted){if(o.eaten||o.gone){o.ghost=false;o.gf=0;ghosted.delete(o);if(!o.gone)setInst(o);continue;}
     const tg=want.has(o)?1:0;o.gf=(o.gf||0)+(tg-(o.gf||0))*Math.min(1,dt*7);
     if(tg===0&&o.gf<.04){o.gf=0;o.ghost=false;ghosted.delete(o);setInst(o);}else if(!o.ghost){o.ghost=true;setInst(o);}}
-  let i=0;for(const o of ghosted){const gm=ghostPool[i++];gm.geometry=o.im.fullCrown||o.im.geometry;objMatrix(o);gm.matrix.copy(_m);gm.matrixWorldNeedsUpdate=true;
+  let i=0;for(const o of ghosted){const gm=ghostPool[i++];gm.geometry=o.im.geometry;objMatrix(o);gm.matrix.copy(_m);gm.matrixWorldNeedsUpdate=true;
     gm.material.opacity=1-(o.h>200?.93:.84)*o.gf;gm.visible=true;}
   for(;i<ghostPool.length;i++)ghostPool[i].visible=false;}
 
@@ -4246,7 +4231,6 @@ try{savedHole=localStorage.getItem('gobbleHole');}catch(e){}
 chooseHole(schools.find(s=>s.id===savedHole)||schools[0]);
 const FUN_NAMES=['Chompy','Munchy','Gulpy','Nom Nom','Biggie','Slurpy','Crumbs','Snacky','Zoomer','Gobbles','Burpy','Tummy','Chewy','Mega Mouth','Hungry Hank','Dizzy'];
 $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.length)];$('name').value=n.length<9&&Math.random()<.4?n+' '+(2+Math.floor(Math.random()*98)):n;};
-optGroup('modes',v=>mode=v);
 let bgOrbit=null;
 function menuBackdrop(){
   if(bgOrbit)return;
@@ -4387,10 +4371,10 @@ function mpGuestLeft(id){const p=MP.lobby.find(x=>x.id===id);MP.lobby=MP.lobby.f
 function mpStartRound(){if(!MP.host)return;
   const roster=MP.lobby.map(p=>({id:p.id,name:p.name,color:p.color,skin:p.skin,trail:p.trail,bot:false}));
   if($('mpBots').checked)roster.push(...computerPlayers(schoolRoster(roster,MP.me)));
-  const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode,winBy,timeLen,goal,pmul:PMUL,roster};
+  const m={t:'start',seed:(Math.random()*2147483647)>>>0,city:cityId,mode:'normal',winBy,timeLen,goal,pmul:PMUL,roster};
   MP.net.all(m);mpBegin(m);}
-function mpBegin(m){if(!MP.saved)MP.saved={cityId,mode,winBy,timeLen,goal,PMUL};
-  cityId=CITIES[m.city]?m.city:'ic';city=CITIES[cityId];mode=m.mode==='normal'?'normal':'easy';winBy=m.winBy==='score'?'score':'time';
+function mpBegin(m){if(!MP.saved)MP.saved={cityId,winBy,timeLen,goal,PMUL};
+  cityId=CITIES[m.city]?m.city:'ic';city=CITIES[cityId];winBy=m.winBy==='score'?'score':'time';
   timeLen=+m.timeLen||120;goal=+m.goal||1050;PMUL=+m.pmul||1;MP.seed=m.seed>>>0;MP.roster=schoolRoster(m.roster,MP.me);MP.table.clear();MP.sendT=0;MP.starGone=0;
   if(!MP.roster.some(r=>r.id===MP.me))return;
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
@@ -4402,7 +4386,7 @@ function mpOverButtons(){const a=$('again'),b=$('toMenu');
 function mpLeave(){if(!MP.net)return;const n=MP.net;MP.net=null;
   if(MP.host){n.all({t:'bye'});setTimeout(()=>n.close(),250);}else n.close();
   MP.on=false;MP.host=false;MP.lobby=[];MP.roster=[];MP.table.clear();
-  if(MP.saved){({cityId,mode,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")menuBackdrop();}
+  if(MP.saved){({cityId,winBy,timeLen,goal,PMUL}=MP.saved);city=CITIES[cityId];MP.saved=null;if(state!=="play")menuBackdrop();}
   $('restart').classList.remove('hidden');mpOverButtons();}
 function mpDropped(msg){if(!MP.on)return;mpLeave();
   if(QM.on&&state==='menu')return;   // in the lobby: the server hands out the next room

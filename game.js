@@ -1,17 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=37';
+import { CanvasView, paintRoads } from './canvas-view.js?v=38';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=37';
-import { Cloud } from './cloud.js?v=37';
-import qrcode from './vendor/qrcode.mjs?v=37';
-import {streets, rail, parks, sites} from './ic-geo.js?v=37';
-import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=37';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=38';
+import { Cloud } from './cloud.js?v=38';
+import qrcode from './vendor/qrcode.mjs?v=38';
+import {streets, rail, parks, sites} from './ic-geo.js?v=38';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=38';
 
 import {places, models, stickers, campusGreens,
-  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=37';
+  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=38';
 
-import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=37';
-import {schoolHat} from './school-hats.js?v=37';
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=38';
+import {schoolHat} from './school-hats.js?v=38';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -679,15 +679,14 @@ const canvasView = renderer ? null : new CanvasView(canvas);
 const BG=new URLSearchParams(location.search).has('bg');
 const DPR=Math.min(BG?1.5:2,window.devicePixelRatio||1);
 if (renderer) {
-renderer.setPixelRatio(DPR);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=.92;
 }
 const scene=new THREE.Scene();
 const SKY=new THREE.Color('#cfe0ea');scene.background=new THREE.Color('#9cc4e4');scene.fog=new THREE.Fog(SKY,1500,4000);
 const camera=new THREE.PerspectiveCamera(38,1,10,9000);
 let CW=0,CH=0,playPitch=0,PITCH=0;
-function resize(){CW=innerWidth;CH=innerHeight;if(renderer)renderer.setSize(CW,CH);else canvasView.resize(CW,CH);camera.aspect=CW/CH;camera.updateProjectionMatrix();PITCH=playPitch=THREE.MathUtils.degToRad(CW/CH>1.15?48:40);}
-addEventListener('resize',resize);resize();
+function resize(){CW=innerWidth;CH=innerHeight;if(renderer){renderer.setPixelRatio(renderRatio());renderer.setSize(CW,CH);}else canvasView.resize(CW,CH);camera.aspect=CW/CH;camera.updateProjectionMatrix();PITCH=playPitch=THREE.MathUtils.degToRad(CW/CH>1.15?48:40);}
+
 
 const hemi=new THREE.HemisphereLight(0xdbe8ff,0x8a8070,.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0dc,3.6);
@@ -761,13 +760,18 @@ const BUILD={
     p.box(11,15,1,'#946544',0,1,30.2);p.box(15,1.4,5,'#eee6ce',0,0,31.5);
     for(const x of[-22,22]){p.box(15,12,.6,'#f8faf0',x,8,30.1);p.box(12,9,1,'#91d6ef',x,9.5,30.3);p.box(16,1.6,3,'#a8774a',x,6.4,31);
       p.box(3,2,3,'#ff87b0',x-4,7.8,31.2);p.box(3,2,3,'#ffdf6f',x+4,7.8,31.2);}
-    for(const s of[-1,1])for(const z of[-14,14])p.box(1,9,11,'#91d6ef',s*35.2,9.5,z);},
+    for(const x of [-22,0,22])rearWindow(p,{x:0,z:-30,r:Math.PI},x,13,12,10);
+    for(const s of[-1,1])for(const z of[-14,14])
+      rearWindow(p,{x:s*35,z:0,r:s*Math.PI/2},z,13,11,10);},
   shop(p,v){const c=SHOPS[v],w2=shade(c,-.2),top=shade(c,.15);
     p.box(96,40,80,w2);p.box(100,4,84,top,0,40);p.box(22,8,18,'#c9ced3',-22,44,-14);p.box(14,6,12,'#b9bec3',26,44,-18);
     p.box(80,17,1,'#84cddd',0,4,40.3);p.box(84,1.6,1.4,'#f9efe4',0,21,40.5);p.box(14,17,1.4,'#436f80',0,4,40.6);
     for(let i=0,x=-42;x<42;x+=12,i++)p.box(12,1.4,10,i%2?'#fff5e2':shade(c,-.05),x+6,25,44,0,.35);
     p.box(44,9,2,'#fff0ce',0,43,40);p.box(46,1.4,2.4,shade(c,-.3),0,42.4,40);
-    for(let x=-36;x<=36;x+=18)p.box(11,8,1,'#cdeffa',x,29,40.2);
+    for(let x=-36;x<=36;x+=18){
+      p.box(11,8,1,'#cdeffa',x,29,40.2);
+      rearWindow(p,{x:0,z:-40,r:Math.PI},x,29,11,9);
+    }
     for(const s of[-1,1])for(let z=-28;z<=28;z+=19){p.box(1,8,11,'#cdeffa',s*48.2,29,z);p.box(1,10,11,'#84cddd',s*48.2,8,z);}},
   tower(p,v){const c=TOWERS[v],H=TOWER_H[v],wall=shade(c,-.18),top=shade(c,.12);
     p.box(126,H,126,wall);p.box(132,3,132,top,0,H);p.box(128,4,128,shade(c,-.3),0,0);
@@ -1550,6 +1554,12 @@ function gBox(p,w,h,d,c,x=0,y=0,z=0,ry=0,ao=.2){const g=new THREE.BoxGeometry(w,
 /* place a centred box in a facade's local frame: ox along the facade, oy up, oz outward */
 function fBox(p,F,ox,oy,oz,w,h,d,c){const s=Math.sin(F.r),co=Math.cos(F.r);p.add(new THREE.BoxGeometry(w,h,d),c,F.x+ox*co+oz*s,oy,F.z-ox*s+oz*co,0,F.r);}
 function fPl(p,F,ox,oy,oz,w,h,c){const s=Math.sin(F.r),co=Math.cos(F.r);p.add(new THREE.PlaneGeometry(w,h),c,F.x+ox*co+oz*s,oy,F.z-ox*s+oz*co,0,F.r);}
+// Wide trim and dark glazing remain legible at the scale of a whole block.
+function rearWindow(p,face,x,y,w,h){
+  fPl(p,face,x,y,.18,w+1.8,h+1.8,'#ffedce');
+  fPl(p,face,x,y,.32,w,h,'#233d54');
+  fPl(p,face,x,y+h*.30,.46,w,h*.25,'#85c9da');
+}
 /* a real window: frame, dark reflective glass, sash bars, stone sill and head; some have blinds or warm curtains */
 function bWin(p,F,ox,y,w,h,o={}){const fr=o.fr||'#f2efe8',gl=o.gl||BGLASS,cy=y+h/2;
   fBox(p,F,ox,cy,.15,w+.9,h+.9,.5,fr);
@@ -1649,6 +1659,14 @@ Object.assign(BUILD,{
     // chimney + gutters + downspout
     p.box(4,15,3.6,shade(b,-.06),-17,17,-12);p.box(4.6,.8,4.2,ls,-17,32,-12);p.box(2,1,2,'#6b6b6b',-17,32.8,-12);
     p.box(41.6,.6,.6,'#d8d4cc',0,17.2,20.4);p.box(.6,17,.6,'#d8d4cc',18.4,0,18.4);p.box(.6,.6,2.2,'#d8d4cc',18.4,16.6,19.4);
+    // Rear windows and a shed dormer face the alley on north-facing blocks.
+    const rear={x:0,z:-24,r:Math.PI};
+    for(const x of [-8,2,12])rearWindow(p,rear,x,11.9,5.6,6.3);
+    if(v%2===0){
+      p.box(16,6.6,9,ls,1,21,-16);
+      p.box(18,1.5,11,rf,1,27,-16,0,-.15);
+      for(const x of [-3.4,3.4])rearWindow(p,{x:1,z:-20.5,r:Math.PI},x,24,4.6,3.5);
+    }
     // back stoop + walk
     p.box(8,3,4,ls,8,0,-26);p.box(3,.2,10,'#c9c4ba',10.5,0,fz+11);
     p.g0=g0;},
@@ -1682,7 +1700,12 @@ Object.assign(BUILD,{
     p.box(34,2.6,1,st,0,41,fz-1);
     p.box(34,.8,40,'#4b4b4d',0,41,-1);
     for(const s of[-1,1]){p.box(.8,1.8,40,shade(br,-.1),s*16.6,41,-1);p.box(3.2,6,3.2,shade(br,-.08),s*14.8,41,-8);p.box(3.8,.6,3.8,sd,s*14.8,47,-8);}
-    p.box(3,1.6,3,'#b9bec4',2,41.8,-6);
+    // Rooftop stairwell, skylight and bright parapet coping.
+    p.box(10,4,12,br,-7,41.8,-13);
+    p.box(11,1,13,st,-7,45.8,-13);
+    p.box(13,1.5,9,st,3,41.8,7);
+    for(const x of [.1,5.9])p.box(5,.5,7,'#608598',x,43.3,7);
+    for(const x of [-16.6,16.6])p.box(1.1,.65,40,st,x,42.8,-1);
     // side windows (light wells)
     for(const s of[-1,1]){const S={x:s*17,z:-1,r:s*Math.PI/2};for(let f=0;f<3;f++)for(const oz of[-8,6])bWin(p,S,s*-oz,7.4+f*12,3.4,6.2,{fr:'#e6e1d6',st:null,mull:false,seed:f*5+oz+s});}
     // rear wall windows + the classic Chicago wooden back porches
@@ -2525,6 +2548,11 @@ Object.assign(BUILD,{
     fBox(p,F,9,6.2,.2,6.6,12.4,.4,st);fPl(p,F,9,5.2,.42,4.4,9.8,['#1f2d4f','#7a1e22','#1d3b2a'][v]);p.add(new THREE.CircleGeometry(2.2,10,0,Math.PI),BGLASS,9,10.2,15.43);
     for(const e of[-1,1])p.cyl(.45,.5,10,8,st,9+e*3.4,0,17.6);p.box(8.4,1,4.4,st,9,10,17.4);p.box(8.8,.4,4.8,shade(st,-.1),9,11,17.4);p.box(7,1,4.2,'#bdb7ab',9,0,17.6);
     for(const y of[15.4,24])lWin(p,F,9,y,4.4,6.8,'#f4f2ec',st,v*7+y);lWin(p,{x:0,z:-19,r:Math.PI},-6,4,4,7,'#f4f2ec',st,v);
+    for(const side of [-1,1]){
+      const wall={x:side*18,z:-2,r:side*Math.PI/2};
+      for(const y of [8,22])for(const x of [-8,8])rearWindow(p,wall,x,y,5,8);
+      rearWindow(p,{x:0,z:-19,r:Math.PI},side*8,22,6,8);
+    }
     for(const x of[-14,14]){p.box(4,9,3.4,b,x,38,-2);for(const z of[-.8,.8])p.cyl(.55,.65,2.2,8,'#b5573c',x+z*1.2,47,-2);}
     p.box(36,2.4,1.2,b,0,0,23.4);p.box(36.4,.5,1.6,st,0,2.4,23.4);for(let i=0;i<14;i++)p.box(.25,3.4,.25,'#1b1d20',-17+i*2.6,2.9,23.4);p.box(36,.3,.3,'#1b1d20',0,6.2,23.4);
     p.add(new THREE.PlaneGeometry(14,7).rotateX(-Math.PI/2),'#5f8a44',-8,.06,19.5);p.ball(1.8,'#4f7a3a',-14,1.6,21,1);p.ball(1.6,'#c45a7a',-2,1.4,21,1);p.g0=g0;},
@@ -2831,31 +2859,27 @@ let imeshes=[];
 const dirty=new Set();
 let meshByKind=new Map();
 const ZERO_M=new THREE.Matrix4().compose(new THREE.Vector3(0,-9999,0),new THREE.Quaternion(),new THREE.Vector3(0,0,0));
-const overviewCache=new Map();
-function overviewModel(k,v){
-  if(!['bungalow','threeflat','house','shop','victorian','tree','bush'].includes(k))return null;
+// Buildings use their original geometry at every distance. Only foliage
+// gets a cheaper mesh during the wide establishing shot.
+const crownCache=new Map();
+function tourCrown(k,v){
   const key=k+'|'+v;
-  if(!overviewCache.has(key)){
-    const {w,h,d}=T[k],p=new Parts();
-    if(k==='tree'||k==='bush')p.ball(w/2,v%2?'#599646':'#80af58',0,h*.62,0,0);
-    else{
-      p.box(w,h*.74,d,v%2?'#a25f42':'#d29975');
-      p.box(w+1,h*.24,d+1,['#533d39','#5c5c61','#8d4d33','#444148'][v%4],0,h*.74);
-    }
-    overviewCache.set(key,p.build());
+  if(!crownCache.has(key)){
+    const {w,h}=T[k],p=new Parts();
+    p.ball(w/2,v%2?'#599646':'#80af58',0,h*.62,0,0);
+    crownCache.set(key,p.build());
   }
-  return overviewCache.get(key);
+  return crownCache.get(key);
 }
 const viewFrustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4(),bound=new THREE.Sphere();
 function prepareView(){
-  // Growth changes camera distance too. Only the opening tour uses proxy meshes.
   const overview=state==='play' && introT>0 && cam.D>1150;
   camera.updateMatrixWorld();
   viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const im of imeshes){
     const src=im.worldMatrices;
     const dst=im.instanceMatrix.array;
-    im.geometry=overview&&im.overview?im.overview:im.fullModel;
+    if(im.tourCrown)im.geometry=overview?im.tourCrown:im.fullCrown;
     let offset=0;
     for(let i=0;i<im.slots.length;i++){
       const o=im.slots[i],j=i*16;
@@ -2885,8 +2909,10 @@ function buildInstances(){
     // Keep simulation slots stable as the visible subset changes each frame.
     if(renderer){
       im.worldMatrices=new Float32Array(cap*16);
-      im.fullModel=im.geometry;
-      im.overview=overviewModel(k,+v);
+      if(k==='tree'||k==='bush'){
+        im.fullCrown=im.geometry;
+        im.tourCrown=tourCrown(k,+v);
+      }
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
     list.forEach((o,i)=>{o.im=im;o.ii=i;setInst(o);});
@@ -3065,8 +3091,9 @@ function syncHole(h,now){const m=h.m;if(!m)return;const vis=h.alive;
 
 let holes=[],player=null,mode='easy',roundLen=120,timeLeft=120,state='menu',myColor=schools[0].color,winBy='time',goal=1050,timeLen=120,raceT=0;
 /* ---- levels: growth fills a bar; size only changes on level-up ---- */
-// Reach the school at 420 points in a two-minute round.
-const LV_COST=L=>4*L;
+// Keep IC at 420 points and Norwood Park School at 840. Gradually return
+// to the original 10 points per level number after those school milestones.
+const LV_COST=L=>L*(4+clamp(L-20,0,6));
 const LV_TOTAL=[0,0];for(let L=1;L<400;L++)LV_TOTAL[L+1]=LV_TOTAL[L]+LV_COST(L);
 const lvR0=L=>1.331*(18+200/(1+Math.exp(-(L-30)/8))-200/(1+Math.exp(29/8)));
 const LVR=(()=>{const a=[];for(let L=0;L<=400;L++)a[L]=L<=28?lvR0(L):a[L-1]*Math.max(1.03,1.056-.0012*(L-28));return a;})();
@@ -3983,14 +4010,21 @@ function updateGhosts(dt){const h=player,want=new Set();
   for(const o of ghosted){if(o.eaten||o.gone){o.ghost=false;o.gf=0;ghosted.delete(o);if(!o.gone)setInst(o);continue;}
     const tg=want.has(o)?1:0;o.gf=(o.gf||0)+(tg-(o.gf||0))*Math.min(1,dt*7);
     if(tg===0&&o.gf<.04){o.gf=0;o.ghost=false;ghosted.delete(o);setInst(o);}else if(!o.ghost){o.ghost=true;setInst(o);}}
-  let i=0;for(const o of ghosted){const gm=ghostPool[i++];gm.geometry=o.im.fullModel||o.im.geometry;objMatrix(o);gm.matrix.copy(_m);gm.matrixWorldNeedsUpdate=true;
+  let i=0;for(const o of ghosted){const gm=ghostPool[i++];gm.geometry=o.im.fullCrown||o.im.geometry;objMatrix(o);gm.matrix.copy(_m);gm.matrixWorldNeedsUpdate=true;
     gm.material.opacity=1-(o.h>200?.93:.84)*o.gf;gm.visible=true;}
   for(;i<ghostPool.length;i++)ghostPool[i].visible=false;}
 
 /* ---------- automatic quality: step down if the device struggles ---------- */
-const QUALITY=[{pr:1,sh:0},{pr:1,sh:1024},{pr:Math.min(1.5,DPR),sh:2048},{pr:DPR,sh:2048}];
+// Reduce shadows before sacrificing small windows and roof edges on phones.
+// Bound the extra pixels on larger displays and never exceed native resolution.
+const QUALITY=[{pr:1,sh:0},{pr:1,sh:1024},{pr:1.5,sh:2048},{pr:2,sh:2048}];
+function renderRatio(){
+  const floor=Math.min(1.5,Math.sqrt(1000000/(CW*CH)));
+  return Math.min(DPR,Math.max(floor,QUALITY[qLevel].pr));
+}
 let qLevel=3,qualityClock=0,qFrames=0,qTime=0;
-function applyQuality(){const q=QUALITY[qLevel];renderer.setPixelRatio(q.pr);renderer.setSize(CW,CH);
+addEventListener('resize',resize);resize();
+function applyQuality(){const q=QUALITY[qLevel];renderer.setPixelRatio(renderRatio());renderer.setSize(CW,CH);
   const on=q.sh>0;if(on!==renderer.shadowMap.enabled){renderer.shadowMap.enabled=on;sun.castShadow=on;OBJ_MAT.needsUpdate=true;groundMat.needsUpdate=true;outer.material.needsUpdate=true;}
   if(on&&sun.shadow.mapSize.x!==q.sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}}
 function watchQuality(dt){if(window.__noAuto||state!=='play'||qLevel===0)return;qualityClock+=dt;if(qualityClock<0)return;qFrames++;qTime+=dt;

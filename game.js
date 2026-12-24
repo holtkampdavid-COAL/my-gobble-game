@@ -1,17 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=36';
+import { CanvasView, paintRoads } from './canvas-view.js?v=37';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=36';
-import { Cloud } from './cloud.js?v=36';
-import qrcode from './vendor/qrcode.mjs?v=36';
-import {streets, rail, parks, sites} from './ic-geo.js?v=36';
-import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=36';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=37';
+import { Cloud } from './cloud.js?v=37';
+import qrcode from './vendor/qrcode.mjs?v=37';
+import {streets, rail, parks, sites} from './ic-geo.js?v=37';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=37';
 
 import {places, models, stickers, campusGreens,
-  recreation, equipment, paintParks, railService} from './norwood.js?v=36';
+  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=37';
 
-import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=36';
-import {schoolHat} from './school-hats.js?v=36';
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=37';
+import {schoolHat} from './school-hats.js?v=37';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -67,6 +67,8 @@ const T={
 Object.assign(T,{
   icSchool:{w:104,d:67,h:49,pts:40},icChurch:{w:68,d:106,h:64,pts:55},
   icGym:{w:54,d:65,h:30,pts:12},icAnnex:{w:52,d:37,h:24,pts:10},
+  storefront:{w:36,d:42,h:34,pts:4},
+  hoop:{w:11,d:6,h:17,pts:2},
   commuter:{w:66,d:17,h:24,pts:12}
 });
 for(const {key,w,d,h} of places)T[key]={w,d,h,pts:8};
@@ -97,7 +99,7 @@ const SHOPS=['#ff8a80','#80d8ff','#ffd180','#b9f6ca','#ea80fc','#ffab91'];
 const TOWERS=['#7f8c8d','#5d7fa3','#6c7a89','#4f6d7a','#8a8fb0'];
 const TOWER_H=[125,155,140,175,148];
 const OFFICE_H=[195,215,235],APT_H=[70,86,78],SUPER_H=[360,400];
-const VARIANTS={commuter:2,billboard:6,vending:3,person:8,supertall:2,rowhouse:8,diner:3,apartment:3,office:3,car:8,ball:3,tree:4,bush:2,house:6,shop:6,tower:5,flower:3,bike:2,cat:3,dog:3,cart:2,swings:2,slide:2,bungalow:4,threeflat:3,brownstone:3,tenement:3,nysetback:2,federal:2,dcrow:6,terrace:3,victorian:3,pub:3,jhouse:4,pencil:4,konbini:3,tkapt:2,tlight:2,flr:6,flrbase:6,flrtop:6,apt:5,aptb:5,aptt:5,slab:4,slabb:4,slabt:4,gls:4,glsb:4,glst:4,stp1:4,stp2:4,stp3:4,book:9,ctn:6,rhf:8,rhb:8,rht:8,bsf:3,bsb:3,bst:3,tef:3,teb:3,tet:3,dcf:6,dcb:6,dct:6,tnf:3,tnb:3,tnt:3,pcf:4,pcb:4,pct:4,arena:2,hospital:2,mallblock:2,condo:3,garage:2,twin:2};
+const VARIANTS={storefront:6,commuter:2,billboard:6,vending:3,person:8,supertall:2,rowhouse:8,diner:3,apartment:3,office:3,car:8,ball:3,tree:4,bush:2,house:6,shop:6,tower:5,flower:3,bike:2,cat:3,dog:3,cart:2,swings:2,slide:2,bungalow:4,threeflat:3,brownstone:3,tenement:3,nysetback:2,federal:2,dcrow:6,terrace:3,victorian:3,pub:3,jhouse:4,pencil:4,konbini:3,tkapt:2,tlight:2,flr:6,flrbase:6,flrtop:6,apt:5,aptb:5,aptt:5,slab:4,slabb:4,slabt:4,gls:4,glsb:4,glst:4,stp1:4,stp2:4,stp3:4,book:9,ctn:6,rhf:8,rhb:8,rht:8,bsf:3,bsb:3,bst:3,tef:3,teb:3,tet:3,dcf:6,dcb:6,dct:6,tnf:3,tnb:3,tnt:3,pcf:4,pcb:4,pct:4,arena:2,hospital:2,mallblock:2,condo:3,garage:2,twin:2};
 
 const CITIES={ic:{name:'Immaculate Conception',plan:icPlan}};
 const CITY_ORDER=['ic'];
@@ -362,7 +364,7 @@ let PTS_SCALE=1;const isBld=t=>t.h>26&&t.w>30&&!t.rr;
 /* ================= context-aware placement: yards, shopfronts, back lots, parks, waterside ================= */
 const INTERIOR_OK=new Set(['ball','bike','dog','tree','bush','sakura','flower']);
 const HOMEY=new Set(['bungalow','house','jhouse','victorian','threeflat','dcrow','rowhouse']);
-const FRONTY=new Set(['shop','diner','pub','konbini','pencil','tkapt','office','tower','apartment','tenement','federal','nysetback','supertall','brownstone','terrace']);
+const FRONTY=new Set(['storefront','shop','diner','pub','konbini','pencil','tkapt','office','tower','apartment','tenement','federal','nysetback','supertall','brownstone','terrace']);
 const BACKY=new Set(['shop','diner','pub','konbini','apartment','tenement','tkapt','gas']);
 function placeAt(k,x,y,yaw,extra){const t=T[k];if(!t)return null;if((maskAt(x,y)&3)!==1)return null;if(roadDist(x,y)<SW*.5+t.d/2)return null;
   if(!occFree(x,y,t.w+1,t.d+1,yaw))return null;occMark(x,y,t.w,t.d,yaw);
@@ -454,13 +456,15 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
   // where possible, with a modest offset to clear the widened streets.
   for(const [x,y,w,d,a] of recreation)occMark(x,y,w,d,a);
   G.named=objs.filter(o=>['hospital','school','icGym','icAnnex'].includes(o.k));
+  const onCampus=new Set(['npSchool','pool','fieldhouse','courts','edison','onahan','resHS',
+    'thecla','theclaHall','crossing','crippen','taftAnnex','outpatient']);
   for(const {key:k,name,x:cx,y:cy,yaw,w,d} of places){
     let best=null;
     for(let r=0;r<=170&&!best;r+=5){
       const steps=Math.max(1,Math.ceil(r*1.2));
       for(let j=0;j<steps;j++){
         const a=j*TAU/steps,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
-        if(!footOK(x,y,w+3,d+3,yaw,['npSchool','pool','fieldhouse','courts'].includes(k),SW-2))continue;
+        if(!footOK(x,y,w+3,d+3,yaw,onCampus.has(k),SW-2))continue;
         best={x,y};break;
       }
     }
@@ -471,7 +475,13 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
     G.lm.push({k,x,y,yaw});
     if(name)G.named.push(o);
   }
-  for(const [k,x,y] of equipment)mk(k,x,y);
+  const depot=G.lm.find(l=>l.k==='depot');
+  occMark(depot.x,depot.y,164,60,depot.yaw);
+  reserveGrounds(occMark);
+  for(const [k,x,y,yaw] of equipment){
+    const o=mk(k,x,y,yaw===undefined?null:{yaw});
+    occMark(x,y,o.w,o.d,o.yaw);
+  }
   G.train=railService(rail[1]);
   G.train.tick(8);
   for(let i=0;i<5;i++){
@@ -481,6 +491,9 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
   // Street-facing rows can share a block even when individual parcels are
   // narrower than the playable houses. Keep the real street grid and green space.
   const CH=buildChains();
+  // Diagonal retail strips along Northwest Highway. Favor narrow attached
+  // stores on both sides, leaving space for the station grounds by the tracks.
+  const businessStrip=(x,y)=>x>=1590&&x<=4250&&Math.abs(y-(x<2862?.8*x-375:.75*x-232))<124;
   function placeLot(k,x,y,yaw){
     const t=T[k];
     if(!footOK(x,y,t.w+1,t.d+1,yaw,false,SW+1))return false;
@@ -495,19 +508,20 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
       const [x,y,ux,uy]=ptAt(ch.pts,ch.cum,t);
       const nx=-uy*side,ny=ux*side,yaw=Math.atan2(-nx,-ny);
       const f=hash(x,y,side),circle=x>1600&&x<2550&&y>2000&&y<3070;
-      const k=retail&&f<.64?'shop':circle&&f<.5?'victorian':f<.18?'house':f<.33?'threeflat':'bungalow';
+      const shops=businessStrip(x,y);
+      const k=shops?'storefront':retail&&f<.64?'shop':circle&&f<.5?'victorian':f<.18?'house':f<.33?'threeflat':'bungalow';
       let added=false;
-      for(const key of new Set([k,'bungalow'])){
+      for(const key of shops?[k]:new Set([k,'bungalow'])){
         const type=T[key],off=ch.w/2+SW+type.d/2+4;
         if(!placeLot(key,x+nx*off,y+ny*off,yaw))continue;
-        t+=type.w+5;added=true;break;
+        t+=type.w+(shops?3:5);added=true;break;
       }
       if(!added)t+=10;
     }
   }
   // Use the GIS centers and headings to fill the irregular and deeper lots.
   for(const [x,y,angle,area] of sites){
-    const k=area>530?'shop':area>245?'threeflat':area>172&&hash(x,y)<.6?'house':'bungalow';
+    const k=businessStrip(x,y)?'storefront':area>530?'shop':area>245?'threeflat':area>172&&hash(x,y)<.6?'house':'bungalow';
     const ne=nearEdge(x,y);
     const yaw=ne&&Math.sin(angle)*(ne.x-x)+Math.cos(angle)*(ne.y-y)<0?angle+Math.PI:angle;
     placeLot(k,x,y,yaw);
@@ -631,7 +645,7 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
   for(const {k,x,y,yaw} of LOTS){
     const {w,d}=T[k];
     g.save();g.translate(x,y);g.rotate(-yaw);
-    rect(-w/2-1,-d/2-3,w+2,d+8,k==='shop'?'#d5cbbd':hash(x,y)>.5?'#a4cb82':'#a9d28d');
+    rect(-w/2-1,-d/2-3,w+2,d+8,k==='shop'||k==='storefront'?'#d5cbbd':hash(x,y)>.5?'#a4cb82':'#a9d28d');
     rect(-3,d/2-4,6,18,'#eadcc8');
     g.restore();
   }
@@ -641,7 +655,14 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
     g.save();g.setLineDash([1,6]);polyStroke(path,'#634e47',5);g.restore();
     for(const d of [-3,3])polyStroke(offs(path,d),'#dbdcda',1.6);
   }
-  for(const L of G.lm){if(L.water)continue;const t=T[L.k];g.save();g.translate(L.x,L.y);g.rotate(-L.yaw);rounded(-t.w/2-14,-t.d/2-14,t.w+28,t.d+28,10,'#ddd6c8');g.restore();}
+  for(const {k,x,y,yaw} of G.lm){
+    if(k==='npSchool'||k==='crippen'||k==='prairie')continue;
+    const {w,d}=T[k],pad=k.startsWith('ic')?14:5;
+    g.save();g.translate(x,y);g.rotate(-yaw);
+    rounded(-w/2-pad,-d/2-pad,w+2*pad,d+2*pad,5,'#ddd6c8');
+    paintFrontage(g,k,w,d);
+    g.restore();
+  }
   const station=G.lm.find(l=>l.k==='depot');
   g.save();g.translate(station.x,station.y);g.rotate(-station.yaw);
   rect(-80,18,160,9,'#ccccbf');rect(-80,25,160,2,'#ffd03b');g.restore();
@@ -858,14 +879,6 @@ Object.assign(BUILD,{
     for(let x=-40;x<=40;x+=20)p.box(10,7,1,'#a9e1f1',x,30,29.2);p.box(30,6,1.4,'#fff3d6',0,H-3,29.6);
     p.box(20,62,20,c,40,1,-28);p.box(23,4,23,'#e0d6cc',40,63,-28);p.add(new THREE.ConeGeometry(15,10,4),'#7b2a22',40,72,-28,0,Math.PI/4);
     p.box(1,1,30,'#bdbdbd',0,0,44);},
-  school(p){const c='#c8553d',trim='#f4ede1';
-    p.box(124,32,62,c,0,0,-14);p.box(128,4,66,trim,0,32,-14);p.box(124,3,62,shade(c,-.2),0,0,-14);
-    p.box(30,40,16,shade(c,.08),0,0,22);p.add(new THREE.ConeGeometry(20,12,4),'#6d3a2a',0,46,22,0,Math.PI/4,0,1.1,1,.6);
-    p.box(14,18,1.4,'#6d4c41',0,1,30.2);p.add(new THREE.CylinderGeometry(5,5,1,20),'#fff8e1',0,32,30.4,HP);p.box(.6,4,.6,'#333',0,31,31);
-    for(const x of[-50,-38,-26,26,38,50])for(const y of[8,21]){p.box(9,8,1,'#a9e1f1',x,y,17.2);p.box(10,1.2,1.6,trim,x,y-1.2,17.4);}
-    p.box(10,14,10,trim,-36,36,-24);p.add(new THREE.ConeGeometry(8,10,4),'#6d3a2a',-36,55,-24,0,Math.PI/4);p.ball(2.4,'#ffd23a',-36,45,-18.6,0);
-    p.cyl(.8,.8,52,6,'#cfd8dc',56,0,34);p.box(14,9,.6,'#3fa9f5',63.5,42,34);p.box(14,3,.7,'#e53935',63.5,45,34.1);
-    for(const s of[-1,1])for(const z of[-34,-18,-2])p.box(1,8,10,'#a9e1f1',s*62.2,14,z);},
   office(p,v){const c=['#5fa8d3','#62c3b5','#8aa1d6'][v],H=OFFICE_H[v],fin=shade(c,-.35);
     p.box(112,H,112,shade(c,.1));p.box(116,4,116,'#d9dee3',0,0);
     for(let y=10;y<H;y+=12)p.box(113,1.6,113,shade(c,-.25),0,y);
@@ -1242,12 +1255,6 @@ Object.assign(BUILD,{
     p.add(new THREE.CylinderGeometry(1,1,1,40).scale(74,1,54),'#5cb85c',0,51.9,0);for(let i=-2;i<=2;i++)p.box(1.2,.4,100,'#ffffff',i*28,52.4,0);
     for(const[x,z]of[[-100,-70],[100,-70],[-100,70],[100,70]]){p.cyl(1.6,2,74,8,'#7b8590',x,0,z);p.box(14,7,3,'#fffde0',x,74,z);}
     p.box(30,14,4,'#222833',0,52,-86);p.box(26,10,.6,'#57d1ff',0,54,-83.6);},
-  hospital(p,v){const w=['#eef1f4','#f3eee6'][v],gl='#7fb6d6';p.box(210,58,100,w,0,0,-30);p.box(90,112,84,shade(w,-.03),-50,0,38);
-    for(let y=8;y<56;y+=12){p.box(206,5,.6,gl,0,y,20.1);p.box(206,5,.6,gl,0,y,-80.1);}
-    for(let y=64;y<108;y+=11)p.box(86,5,.6,gl,-50,y,80.1);
-    p.box(36,4,36,'#3b434b',-50,112,38);p.box(4,.6,16,'#ffffff',-56,116.2,38);p.box(4,.6,16,'#ffffff',-44,116.2,38);p.box(12,.6,4,'#ffffff',-50,116.2,38);
-    p.box(30,10,8,'#e53935',50,58,-30);p.box(10,30,8,'#e53935',50,48,-30);
-    p.box(50,3,22,'#cfd8dc',60,14,32);for(const x of[38,82])p.cyl(1.4,1.4,14,8,'#b0bec5',x,0,42);p.box(46,10,.6,'#9fd3ec',60,0,20.4);},
   mallblock(p,v){const w=['#e8dcc8','#dfe3e6'][v],s=['#ff6f91','#5ec8f2','#ffd23a','#7ed957','#b37bff'];p.box(240,46,170,w);p.box(242,4,172,shade(w,-.12),0,46);
     p.add(new THREE.SphereGeometry(40,24,12,0,TAU,0,Math.PI/2).scale(1,.55,1),'#a9d8ee',0,48,0);
     for(let i=0;i<8;i++){const x=-105+i*30;p.box(24,12,.8,'#bfe9ff',x,2,85.4);p.box(26,6,1.4,s[i%5],x,18,85.8);}
@@ -2841,16 +2848,18 @@ function overviewModel(k,v){
 }
 const viewFrustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4(),bound=new THREE.Sphere();
 function prepareView(){
+  // Growth changes camera distance too. Only the opening tour uses proxy meshes.
+  const overview=state==='play' && introT>0 && cam.D>1150;
   camera.updateMatrixWorld();
   viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const im of imeshes){
     const src=im.worldMatrices;
     const dst=im.instanceMatrix.array;
-    im.geometry=cam.D>1150&&im.overview?im.overview:im.fullModel;
+    im.geometry=overview&&im.overview?im.overview:im.fullModel;
     let offset=0;
     for(let i=0;i<im.slots.length;i++){
       const o=im.slots[i],j=i*16;
-      if(cam.D>1600&&o.r<8)continue;
+      if(overview&&cam.D>1600&&o.r<8)continue;
       bound.center.set(src[j+12],src[j+13]+o.h/2,src[j+14]);
       bound.radius=o.r*1.5+o.h;
       if(!viewFrustum.intersectsSphere(bound))continue;
@@ -3229,7 +3238,14 @@ function buildGroundMask(){const n=gmcv.width,c=gmcv.getContext('2d',{willReadFr
   for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2];let R=0,G=0,B=0;
     if(b>r+35&&b>g+5)G=255;else if(g>r+16&&g>b+8)R=255;else if(r>=g&&g>=b&&r-b>40)B=255;
     d[i]=R;d[i+1]=G;d[i+2]=B;d[i+3]=255;}
-  c.putImageData(im,0,0);gMaskTex.needsUpdate=true;}
+  c.putImageData(im,0,0);
+  // The color classifier above mistakes blue courts for water and paints
+  // procedural grass over green fields. Keep their original painted detail.
+  c.save();c.scale(n/W,n/W);c.globalCompositeOperation='destination-out';
+  paintParks(c);paintCampus(c);
+  c.restore();
+  gMaskTex.needsUpdate=true;
+}
 const GU={uT:SWAY_U,GW:{value:W},gMask:{value:gMaskTex}};
 
 groundMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,GU);
@@ -3238,7 +3254,7 @@ groundMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,GU);
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW;uniform float uT,GW;uniform sampler2D gMask;'+GNOISE)
   .replace('#include <map_fragment>',`
     vec2 wp=vW.xz;vec2 guv=clamp(vec2(wp.x/GW,1.-wp.y/GW),.0005,.9995);
-    vec3 tint=texture2D(map,guv).rgb;vec3 M=texture2D(gMask,guv).rgb;
+    vec3 tint=texture2D(map,guv).rgb;vec4 mask=texture2D(gMask,guv);vec3 M=mask.rgb*mask.a;
     float pxw=length(fwidth(wp)),fF=clamp(1.6-pxw*1.3,0.,1.),fM=clamp(2.2-pxw*.3,0.,1.);
     float grass=M.r,wat=M.g,path=M.b,pave=clamp(1.-grass-wat-path,0.,1.);
     // lawn: patchy natural greens, dry spots, individual blade speckle, faint mowing stripes
@@ -3260,7 +3276,7 @@ groundMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,GU);
     float shore=smoothstep(.98,.55,wat);wc=mix(wc,vec3(.08,.19,.19),shore*.75);
     float foam=smoothstep(.8,.5,wat)*smoothstep(.1,.35,wat)*smoothstep(.42,.72,vn(wp*.22+vec2(uT*.35,-uT*.2)));
     wc=mix(wc,vec3(.62,.68,.68),foam*.55);}
-    diffuseColor.rgb=gc*grass+wc*wat+sc*path+pc*pave;
+    diffuseColor.rgb=mix(tint*.74,gc*grass+wc*wat+sc*path+pc*pave,mask.a);
     float wt=smoothstep(.5,.9,wat);`)
   .replace('#include <color_fragment>','')
   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(.97,.82,pave),.05,wt);')
@@ -3967,7 +3983,7 @@ function updateGhosts(dt){const h=player,want=new Set();
   for(const o of ghosted){if(o.eaten||o.gone){o.ghost=false;o.gf=0;ghosted.delete(o);if(!o.gone)setInst(o);continue;}
     const tg=want.has(o)?1:0;o.gf=(o.gf||0)+(tg-(o.gf||0))*Math.min(1,dt*7);
     if(tg===0&&o.gf<.04){o.gf=0;o.ghost=false;ghosted.delete(o);setInst(o);}else if(!o.ghost){o.ghost=true;setInst(o);}}
-  let i=0;for(const o of ghosted){const gm=ghostPool[i++];gm.geometry=o.im.geometry;objMatrix(o);gm.matrix.copy(_m);gm.matrixWorldNeedsUpdate=true;
+  let i=0;for(const o of ghosted){const gm=ghostPool[i++];gm.geometry=o.im.fullModel||o.im.geometry;objMatrix(o);gm.matrix.copy(_m);gm.matrixWorldNeedsUpdate=true;
     gm.material.opacity=1-(o.h>200?.93:.84)*o.gf;gm.visible=true;}
   for(;i<ghostPool.length;i++)ghostPool[i].visible=false;}
 

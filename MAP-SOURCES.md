@@ -4,9 +4,10 @@ The game uses a local map with north up, east to the right and 1.73 game units p
 
 ## Data
 
-* Roads, parks and railways © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted and simplified paths in the `streets`, `parks` and `rail` arrays of [ic-geo.js](ic-geo.js) are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Streets include width for the game's traffic model.
+* Roads, parks and railways © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The extracted and simplified paths in the `streets`, `parks` and `rail` arrays of [ic-geo.js](ic-geo.js) and the campus outlines in [norwood.js](norwood.js) are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Streets include width for the game's traffic model.
 * The independent `sites` array comes from [City of Chicago Building Footprints](https://data.cityofchicago.org/d/syp8-uezg). Each record stores center X, center Y, the long axis heading in radians and approximate footprint area in square meters. Small outbuildings and very large complexes are excluded. The game uses 3,338 candidate sites and skips footprints that conflict with playable roads, other models, or reserved campus space.
 * The layout was checked visually against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and photos from the [IC parish](https://www.icchicago.org/). No aerial photography is distributed in the game.
+* Norwood Park School’s angled wings and entrance follow the city footprint. The court, drive, walks, open lawn and parking use aerial references. Additional references include [Roden Library](https://www.chipublib.org/locations/60/), [Onahan School](https://www.onahanschool.org/) and the [Chicago Park District](https://www.chicagoparkdistrict.com/parks-facilities/norwood-park). Building details, signage and the space between buildings are stylized. The game shifts some landmarks to fit the widened streets.
 
 ## Art and scale
 

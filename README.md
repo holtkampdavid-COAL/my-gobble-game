@@ -8,6 +8,8 @@ Choose a school **area** separately. Start on Talcott Avenue and follow the IC a
 
 ![The IC campus in Gobble Town](img/ic-campus.webp)
 
+![Norwood Park School and its playground in Gobble Town](img/norwood-school.webp)
+
 [Map data and attribution](MAP-SOURCES.md)
 
 ## Running it

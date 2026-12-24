@@ -1,4 +1,4 @@
-import {schools} from './schools.js?v=36';
+import {schools} from './schools.js?v=37';
 
 // Rasterize each model once per viewing angle, then draw the cached sprite as the camera moves.
 const angles = 8;
@@ -105,6 +105,7 @@ export class CanvasView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha:false });
     this.sprites = new Map();
+    this.buildings = new WeakMap();
     this.mascots = new Map(schools.map(s=>{
       const image=new Image();image.src=s.image;
       return [s.color,image];
@@ -192,12 +193,18 @@ export class CanvasView {
       const heading=(Math.round(yaw*angles/tau)+angles)%angles;
       const geo=o.im.geometry, key=geo.id+':'+heading;
       let sprite=this.sprites.get(key);
-      if (!sprite && (!bakedThisFrame || performance.now()<deadline)) {
+      // Pin one view per building. On a cache miss, use that view until the
+      // exact angle is ready, even when zooming out reveals an entire block.
+      const building=o.t.w>=25 && o.t.d>=25 && o.t.h>=15 && o.k!=='tree';
+      const fallback=building && this.buildings.get(geo);
+      if (!sprite && (!bakedThisFrame || performance.now()<deadline || (building && !fallback))) {
         bakedThisFrame=true;
         sprite=bakeModel(geo,heading);
         if (this.sprites.size>=600) this.sprites.delete(this.sprites.keys().next().value);
         this.sprites.set(key,sprite);
+        if (building && !fallback) this.buildings.set(geo,sprite);
       }
+      if (!sprite && fallback) sprite=fallback;
       let scale=p.scale*Math.min(1,Math.max(.01,o.spawnT)*2);
       if (o.fall) scale*=Math.max(0,1-o.fall.t);
       if (o.eaten && o.body) scale*=Math.max(0,1-o.eatT);

@@ -30,8 +30,18 @@ def check_view(page, url):
       document.querySelector('#play').click();
       document.querySelector('#name').value = 'Camera test';
       document.querySelector('#next2').click();
-      document.querySelector('#go3').click();
     }""")
+    for school, neighborhood in {
+        "juliana": "Edison Park", "queens": "Sauganash",
+        "smow": "Wildwood", "ic": "Norwood Park",
+    }.items():
+        tile = page.locator(f'#schoolMaps [data-school="{school}"]')
+        label = tile.locator('small')
+        assert label.is_visible() and label.inner_text() == neighborhood
+        tile.evaluate("el => el.click()")
+        assert tile.get_attribute("aria-pressed") == "true"
+        assert page.locator('#go3').is_enabled() == (school == 'ic')
+    page.evaluate("document.querySelector('#go3').click()")
     page.wait_for_function("!!__t.player", polling=100)
     page.evaluate("""() => {
       const t = __t;

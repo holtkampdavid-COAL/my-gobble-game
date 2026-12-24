@@ -1,17 +1,17 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=40';
+import { CanvasView, paintRoads } from './canvas-view.js?v=41';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=40';
-import { Cloud } from './cloud.js?v=40';
-import qrcode from './vendor/qrcode.mjs?v=40';
-import {streets, rail, parks, sites} from './ic-geo.js?v=40';
-import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=40';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=41';
+import { Cloud } from './cloud.js?v=41';
+import qrcode from './vendor/qrcode.mjs?v=41';
+import {streets, rail, parks, sites} from './ic-geo.js?v=41';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=41';
 
 import {places, models, stickers, campusGreens,
-  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=40';
+  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=41';
 
-import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=40';
-import {schoolHat} from './school-hats.js?v=40';
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=41';
+import {schoolHat} from './school-hats.js?v=41';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);

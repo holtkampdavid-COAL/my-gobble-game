@@ -1,4 +1,4 @@
-import {schools} from './schools.js?v=40';
+import {schools} from './schools.js?v=41';
 
 // Rasterize each model once per viewing angle, then draw the cached sprite as the camera moves.
 const angles = 8;

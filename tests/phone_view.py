@@ -40,7 +40,8 @@ def check_view(page, url):
         assert label.is_visible() and label.inner_text() == neighborhood
         tile.evaluate("el => el.click()")
         assert tile.get_attribute("aria-pressed") == "true"
-        assert page.locator('#go3').is_enabled() == (school == 'ic')
+        assert page.locator('#go3').is_enabled()
+        assert neighborhood in page.locator('#schoolInfo').inner_text()
     page.evaluate("document.querySelector('#go3').click()")
     page.wait_for_function("!!__t.player", polling=100)
     page.evaluate("""() => {

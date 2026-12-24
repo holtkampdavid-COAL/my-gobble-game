@@ -384,8 +384,7 @@ body:not(.cloud) #menu .namemsg.bad{display:block}
 #campusCard small{display:block;font:900 10px system-ui;letter-spacing:1.2px;color:#ffd455}
 #menu #schoolMaps{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
 #schoolMaps .mapc{display:flex;flex-direction:column;align-items:stretch;justify-content:start;min-width:0}
-#menu #schoolMaps .mapc img:not(.badge){height:clamp(70px,14vh,145px);width:100%;object-fit:contain;padding:6px;background:#d5efe2}
-#menu #schoolMaps [data-school="ic"] img:first-child{object-fit:cover;padding:0}
+#menu #schoolMaps .mapc img:not(.badge){height:clamp(70px,14vh,145px);width:100%;object-fit:cover;padding:0;background:#d5efe2}
 #menu #schoolMaps [data-school="queens"] img{background:#d5e7ff}
 #menu #schoolMaps [data-school="smow"] img{background:#ccdeee}
 #menu #schoolMaps img.badge{position:absolute;width:40px;height:40px;left:6px;top:6px;border:2px solid white;border-radius:50%}

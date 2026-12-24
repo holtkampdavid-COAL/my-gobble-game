@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1d2450">
-<meta name="description" content="Choose a Cowboy, Trojan, Saint or Knight on Chicago’s Northwest Side. Gobble your way along Talcott to Immaculate Conception School and Church.">
+<meta name="description" content="Choose a Cowboy, Trojan, Saint or Knight on Chicago’s Northwest Side. Explore Norwood Park, Edison Park, Sauganash and Wildwood.">
 <link rel="icon" href="./img/ic-cowboy.webp" type="image/webp">
-<link rel="icon" href="./img/icon-192.png?v=41" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=41">
+<link rel="icon" href="./img/icon-192.png?v=42" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./img/apple-touch-icon.png?v=42">
 <meta name="apple-mobile-web-app-title" content="Gobble Town">
 <link rel="manifest" href="./manifest.json">
 <title>Gobble Town</title>
@@ -17,12 +17,12 @@
 if(/[?&]bg\b/.test(location.search))document.documentElement.classList.add('bgmode');
 // Phones can keep an old copy of this page for a while. Ask the server for the newest version number
 // and, if this page is older, reload it at a fresh address so the new version loads right away.
-window.APP_V=41;
+window.APP_V=42;
 fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(!(j.v>window.APP_V))return;const k='gobbleReload'+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
   const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());}).catch(()=>{});
 </script>
-<link rel="stylesheet" href="./game.css?v=41">
+<link rel="stylesheet" href="./game.css?v=42">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -40,7 +40,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   <button class="opt" id="quit" style="margin-top:10px;width:100%">Quit to menu</button></div></div>
 <div id="toast"></div>
 <div id="msg"></div>
-<div id="campusCard" class="hidden"><img src="img/ic.png" alt=""><div><small>NORWOOD PARK</small>IC Cowboys</div></div>
+<div id="campusCard" class="hidden"><img src="img/ic.png" alt=""><div><small>NORWOOD PARK</small><span id="campusTeam">IC Cowboys</span></div></div>
 <div id="placeNames" aria-hidden="true"></div>
 <div id="campusGuide" hidden><img src="img/ic.png" alt=""><span></span><i aria-hidden="true">➤</i></div>
 <div id="joy"></div><div id="knob"></div>
@@ -58,7 +58,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <h1 class="logo" aria-label="Gobble Town">
         <img src="img/logo.webp" alt="" draggable="false">
       </h1>
-      <div class="tag"><img src="img/ic.png" alt="">IC Cowboys · Norwood Park</div>
+      <div class="tag">4 schools · 4 neighborhoods</div>
       <button class="qmbanner hidden" id="qmBanner"><i class="live"></i><span id="qmBannerT">Players want to play!</span><b>JOIN</b></button>
       <button class="go" id="play" disabled>Loading…</button>
       <button class="friends" id="mpBtn">Play with friends</button>
@@ -104,17 +104,20 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
       <h2 class="stitle">Pick a school area</h2>
       <div class="maps" id="schoolMaps" role="group" aria-label="School areas">
         <button class="opt mapc on" data-school="ic" aria-pressed="true">
-          <img src="img/ic-campus.webp?v=41" alt=""><img class="badge" src="img/ic.png" alt="IC">
+          <img src="img/ic-campus.webp?v=42" alt=""><img class="badge" src="img/ic.png" alt="IC">
           <span>Immaculate Conception</span><small>Norwood Park</small>
         </button>
         <button class="opt mapc" data-school="juliana" aria-pressed="false">
-          <img src="img/sj.png" alt=""><span>St. Juliana</span><small>Edison Park</small>
+          <img src="img/juliana-campus.webp?v=42" alt=""><img class="badge" src="img/sj.png" alt="SJ">
+          <span>St. Juliana</span><small>Edison Park</small>
         </button>
         <button class="opt mapc" data-school="queens" aria-pressed="false">
-          <img src="img/qas.webp" alt=""><span>Queen of All Saints</span><small>Sauganash</small>
+          <img src="img/queens-campus.webp?v=42" alt=""><img class="badge" src="img/qas.webp" alt="QAS">
+          <span>Queen of All Saints</span><small>Sauganash</small>
         </button>
         <button class="opt mapc" data-school="smow" aria-pressed="false">
-          <img src="img/smow.png" alt=""><span>St. Mary of the Woods</span><small>Wildwood</small>
+          <img src="img/smow-campus.webp?v=42" alt=""><img class="badge" src="img/smow.png" alt="SMOW">
+          <span>St. Mary of the Woods</span><small>Wildwood</small>
         </button>
       </div>
       <p id="schoolInfo" aria-live="polite"></p>
@@ -182,7 +185,7 @@ fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(
   </div>
 </div>
 
-<script src="./vendor/peerjs.min.js?v=41"></script>
-<script type="module" src="./game.js?v=41"></script>
+<script src="./vendor/peerjs.min.js?v=42"></script>
+<script type="module" src="./game.js?v=42"></script>
 </body>
 </html>

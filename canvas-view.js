@@ -1,4 +1,4 @@
-import {schools} from './schools.js?v=38';
+import {schools} from './schools.js?v=39';
 
 // Rasterize each model once per viewing angle, then draw the cached sprite as the camera moves.
 const angles = 8;
@@ -105,7 +105,7 @@ export class CanvasView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha:false });
     this.sprites = new Map();
-    this.buildings = new WeakMap();
+    this.firstViews = new WeakMap();
     this.mascots = new Map(schools.map(s=>{
       const image=new Image();image.src=s.image;
       return [s.color,image];
@@ -195,18 +195,17 @@ export class CanvasView {
       const heading=(Math.round(yaw*angles/tau)+angles)%angles;
       const geo=o.im.geometry, key=geo.id+':'+heading;
       let sprite=this.sprites.get(key);
-      // Pin one view per building. On a cache miss, use that view until the
-      // exact angle is ready, even when zooming out reveals an entire block.
-      const building=o.t.w>=25 && o.t.d>=25 && o.t.h>=15 && o.k!=='tree';
-      const fallback=building && this.buildings.get(geo);
-      if (!sprite && (!bakedThisFrame || performance.now()<deadline || (building && !fallback))) {
+      // The opening view reveals many props at once. Cache one real view of
+      // each model immediately, then refine angles within the frame budget.
+      const fallback=this.firstViews.get(geo);
+      if (!sprite && (!fallback || !bakedThisFrame || performance.now()<deadline)) {
         bakedThisFrame=true;
         sprite=bakeModel(geo,heading);
         if (this.sprites.size>=600) this.sprites.delete(this.sprites.keys().next().value);
         this.sprites.set(key,sprite);
-        if (building && !fallback) this.buildings.set(geo,sprite);
+        if (!fallback) this.firstViews.set(geo,sprite);
       }
-      if (!sprite && fallback) sprite=fallback;
+      if (!sprite) sprite=fallback;
       let scale=p.scale*Math.min(1,Math.max(.01,o.spawnT)*2);
       if (o.fall) scale*=Math.max(0,1-o.fall.t);
       if (o.eaten && o.body) scale*=Math.max(0,1-o.eatT);
@@ -218,12 +217,7 @@ export class CanvasView {
         ctx.ellipse(p.x+o.w*scale*.12,p.y,o.w*scale*.49,o.d*scale*.27,0,0,tau);
         ctx.fill();
       }
-      if (sprite) {
-        ctx.drawImage(sprite.image,p.x+sprite.left*scale,p.y+sprite.top*scale,sprite.width*scale,sprite.height*scale);
-      } else {
-        ctx.fillStyle=o.h>40?'#9fb5b9':'#779f8f';
-        ctx.fillRect(p.x-o.w*scale*.42,p.y-o.h*scale*.64,o.w*scale*.84,o.h*scale*.7);
-      }
+      ctx.drawImage(sprite.image,p.x+sprite.left*scale,p.y+sprite.top*scale,sprite.width*scale,sprite.height*scale);
       ctx.globalAlpha=1;
     }
     ctx.restore();

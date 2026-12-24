@@ -366,7 +366,8 @@ function inscription(p,text,x,y,z,width,height,color){
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
   p.add(geo,color);
 }
-function station(p){
+function station(p){stationBuilding(p,'NORWOOD PARK');}
+function stationBuilding(p,name){
   p.box(89,16,24,'#948e70');
   p.box(90,5,25,'#a44a38');
   for(const s of [-1,1]){
@@ -384,7 +385,7 @@ function station(p){
     p.box(1,1,6,cream,x,15,s*14);
   }
   p.box(36,5,1,blue,0,10,15.5);
-  inscription(p,'NORWOOD PARK',0,12.5,16.1,33,3.3,white);
+  inscription(p,name,0,12.5,16.1,33,3.3,white);
 }
 function train(p,v){
   const loco=v===0;
@@ -462,14 +463,15 @@ function market(c,accent,feature){
     }
   };
 }
-function firehouse(p){
+function firehouse(p){engineHouse(p,119);}
+function engineHouse(p,number){
   block(p,62,42,2,brick);
   for(const x of [-15,15]){
     p.box(24,17,2,cream,x,0,21);p.box(21,15,2,red,x,0,22);
     windows(p,x,7,23,3,6);
   }
   p.box(51,5,1,cream,0,18,21.7);
-  inscription(p,'ENGINE 119',0,20.5,22.3,33,3.3,red);
+  inscription(p,'ENGINE '+number,0,20.5,22.3,33,3.3,red);
   p.box(15,36,14,brick,23,0,-11);
   p.box(17,3,16,cream,23,36,-11);
   p.cyl(4,4,3,12,red,23,39,-11);
@@ -754,9 +756,11 @@ export function paintParks(g){
 
 // Use the surveyed middle track. All cars share one motion curve so they stop
 // together at the platform and stay coupled even after one gets gobbled.
-export function railService(track){
+export function railService(track,station){
   const [[x,y],[u,v]]=track,length=Math.hypot(u-x,v-y),dx=(u-x)/length,dy=(v-y)/length;
-  const stop=(2635-x)/dx+78,total=length+360,speed=125,brake=1.8,dwell=4;
+  // Measure along the track so the train stops alongside a slightly offset platform.
+  const platform=station?(station.x-x)*dx+(station.y-y)*dy:(2635-x)/dx;
+  const stop=Math.min(length-10,platform+78),total=length+360,speed=125,brake=1.8,dwell=4;
   const approach=stop/speed-brake/2,depart=approach+brake+dwell;
   const period=total/speed+brake+dwell;
   let elapsed=0,distance=0;
@@ -775,3 +779,5 @@ export function railService(track){
   }
   return {tick,position};
 }
+
+export {block, entrance, hip, sideLights, inscription, stationBuilding, engineHouse, church, fieldhouse, tennis, fuel, prairie};

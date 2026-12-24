@@ -4,9 +4,11 @@ Choose the IC Cowboy, St. Juliana Trojan, Queens Saint or SMOW Knight. Your phon
 
 ![Cowboy, Trojan, Saint and Knight in Norwood Park](img/school-holes.webp)
 
-Choose a school **area** separately. Start on Talcott Avenue and follow the IC arrow back to the school and church as you grow. The sticker book tracks 31 landmarks, including the moving Metra train. The school picker also previews St. Juliana, Queen of All Saints and St. Mary of the Woods. No wins are needed to choose a school.
+Choose any school area separately. Follow the arrow to the school and church as you grow. Each area has its own leaderboard and a section in the sticker book. In multiplayer the host picks the area for everyone.
 
-![The IC campus in Gobble Town](img/ic-campus.webp)
+| Norwood Park | Edison Park | Sauganash | Wildwood |
+| --- | --- | --- | --- |
+| ![IC](img/ic-campus.webp) | ![St. Juliana](img/juliana-campus.webp) | ![Queen of All Saints](img/queens-campus.webp) | ![St. Mary of the Woods](img/smow-campus.webp) |
 
 ![Norwood Park School and its playground in Gobble Town](img/norwood-school.webp)
 
@@ -19,7 +21,7 @@ It's plain web files with no build step. Serve the folder with any web server an
 ## Play with friends (up to 4 phones)
 
 1. Everyone opens the game on their phone. Any Wi-Fi or cell network works.
-2. On the home server, tap **Multiplayer**, pick a hole and join matchmaking. For a private game, open **Play with a friend using a code** and choose **Host a game**. Friends scan the QR code, tap **Send invite link**, or type the 4-letter code.
+2. On the home server, tap **Multiplayer**, pick a hole and a school area, then join matchmaking. For a private game, open **Play with a friend using a code** and choose **Host a game**. Friends scan the QR code, tap **Send invite link**, or type the 4-letter code.
 3. Everyone else picks their hole, enters the room code and taps **Join**. An invitation link fills in the code automatically.
 4. The host picks the round settings on the menu, then taps **Start**.
 

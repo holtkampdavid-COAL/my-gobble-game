@@ -1,4 +1,19 @@
-# Immaculate Conception · Norwood Park
+# Four school neighborhoods
+
+Each map uses the same 4,320 × 2,908 playable rectangle, from y=706 through y=3,614. One degree of longitude spans 144,000 game units and one degree of latitude spans 193,000. North is up. The table counts the items in each sticker book section. Metra uses the original shared train sticker, listed once in Norwood Park.
+
+| School and area | Northwest origin (latitude, longitude) | City footprint candidates | Stickers |
+| --- | --- | ---: | ---: |
+| [Immaculate Conception · Norwood Park](https://www.openstreetmap.org/#map=15/41.99002/-87.80210) | 41.99755, −87.81710 | 3,338 | 31 |
+| [St. Juliana · Edison Park](https://www.openstreetmap.org/#map=15/42.00922/-87.81380) | 42.01675, −87.82880 | 2,404 | 30 |
+| [Queen of All Saints · Sauganash](https://www.openstreetmap.org/#map=15/41.99387/-87.74480) | 42.00140, −87.75980 | 2,490 | 31 |
+| [St. Mary of the Woods · Wildwood](https://www.openstreetmap.org/#map=15/42.00545/-87.77300) | 42.01298, −87.78800 | 1,985 | 30 |
+
+The new maps use [OpenStreetMap](https://www.openstreetmap.org/copyright) roads, parks, trails, waterways, sports grounds, rail corridors and points of interest. The geographic arrays in [edison.js](maps/edison.js), [sauganash.js](maps/sauganash.js) and [wildwood.js](maps/wildwood.js), except for the independent sites arrays, and landmark positions in [neighborhoods.js](maps/neighborhoods.js) are © OpenStreetMap contributors, available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Each sites array uses the [City of Chicago Building Footprints](https://data.cityofchicago.org/d/syp8-uezg) method below. Near the city limits, additional houses follow the mapped street frontages.
+
+The campus models reference [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) centered on St. Juliana (42.01195, −87.81185), Queen of All Saints (41.99483, −87.74495) and St. Mary of the Woods (42.00797, −87.77796). The menu previews are game renders. Real places are represented with stylized models. Roads are wide for play, nearby landmarks can move to the closest open lot, and architectural details, paths and landscaped areas are approximate. These maps include parts of adjacent neighborhoods and suburbs within the same frame.
+
+## Immaculate Conception · Norwood Park
 
 The game uses a local map with north up, east to the right and 1.73 game units per meter. The approximate bounds are 41.98248° to 41.99755° N and 87.81710° to 87.78710° W. The playing area runs from Devon to Bryn Mawr. No map tile requests or location permissions are needed to play.
 

@@ -1,17 +1,19 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CanvasView, paintRoads } from './canvas-view.js?v=41';
+import { CanvasView, paintRoads } from './canvas-view.js?v=42';
 import RAPIER from './vendor/rapier.es.js';
-import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=41';
-import { Cloud } from './cloud.js?v=41';
-import qrcode from './vendor/qrcode.mjs?v=41';
-import {streets, rail, parks, sites} from './ic-geo.js?v=41';
-import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=41';
+import { Net, cleanCode, MAX_GUESTS, useOwnPeerServer } from './net.js?v=42';
+import { Cloud } from './cloud.js?v=42';
+import qrcode from './vendor/qrcode.mjs?v=42';
+import {neighborhoods,newPlaces} from './maps/neighborhoods.js?v=42';
+import {paintGrounds,reservePaths} from './maps/grounds.js?v=42';
+import * as norwoodGeo from './ic-geo.js?v=42';
+import {campus, paintCampus, landmarks, parking, field} from './ic-campus.js?v=42';
 
 import {places, models, stickers, campusGreens,
-  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=41';
+  recreation, reserveGrounds, equipment, paintParks, paintFrontage, railService} from './norwood.js?v=42';
 
-import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=41';
-import {schoolHat} from './school-hats.js?v=41';
+import {schools,schoolOf,schoolRoster,computerPlayers} from './schools.js?v=42';
+import {schoolHat} from './school-hats.js?v=42';
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -71,7 +73,7 @@ Object.assign(T,{
   hoop:{w:11,d:6,h:17,pts:2},
   commuter:{w:66,d:17,h:24,pts:12}
 });
-for(const {key,w,d,h} of places)T[key]={w,d,h,pts:8};
+for(const {key,w,d,h} of [...places,...newPlaces])T[key]={w,d,h,pts:8};
 // Larger frontages and smaller vehicles leave room for two lanes on residential roads.
 for(const [k,sc] of Object.entries({bungalow:.84,threeflat:.96,house:.69,shop:.68,victorian:.93,
   bus:.66,icecream:.6,garbage:.64,fire:.62,
@@ -84,6 +86,10 @@ for(const k in T){T[k].r=Math.hypot(T[k].w,T[k].d)/2*0.75;T[k].k=k;if(T[k].rr)T[
   if(T[k].rr){const sc=Math.min(2.2,Math.max(1,96/T[k].r));if(sc>1.01){T[k].sc=sc;T[k].w*=sc;T[k].d*=sc;T[k].h*=sc;T[k].r*=sc;}}
   if(T[k].pts){const r=T[k].r;T[k].pts=VEH_K.has(k)?3:k==='median'?2:r<10?1:r<22?2:4;}}   // Hole.io style: small stuff 1-2, vehicles 3, anything building-sized 4
 for(const [key] of stickers)T[key].pts=Math.max(8,Math.round(T[key].r*.6));
+for(const {key} of newPlaces)T[key].pts=Math.max(8,Math.round(T[key].r*.6));
+for(const {places:[school,church]} of Object.values(neighborhoods)){
+  T[school.key].pts=40;T[church.key].pts=55;
+}
 T.icSchool.pts=40;T.icChurch.pts=55;T.icGym.pts=12;T.icAnnex.pts=10;
 const UNLOCKS=Object.entries({
   car:'CARS!', tree:'TREES!', bus:'BUSES!', shop:'SHOPS!', bungalow:'BUNGALOWS!',
@@ -101,8 +107,14 @@ const TOWER_H=[125,155,140,175,148];
 const OFFICE_H=[195,215,235],APT_H=[70,86,78],SUPER_H=[360,400];
 const VARIANTS={storefront:6,commuter:2,billboard:6,vending:3,person:8,supertall:2,rowhouse:8,diner:3,apartment:3,office:3,car:8,ball:3,tree:4,bush:2,house:6,shop:6,tower:5,flower:3,bike:2,cat:3,dog:3,cart:2,swings:2,slide:2,bungalow:4,threeflat:3,brownstone:3,tenement:3,nysetback:2,federal:2,dcrow:6,terrace:3,victorian:3,pub:3,jhouse:4,pencil:4,konbini:3,tkapt:2,tlight:2,flr:6,flrbase:6,flrtop:6,apt:5,aptb:5,aptt:5,slab:4,slabb:4,slabt:4,gls:4,glsb:4,glst:4,stp1:4,stp2:4,stp3:4,book:9,ctn:6,rhf:8,rhb:8,rht:8,bsf:3,bsb:3,bst:3,tef:3,teb:3,tet:3,dcf:6,dcb:6,dct:6,tnf:3,tnb:3,tnt:3,pcf:4,pcb:4,pct:4,arena:2,hospital:2,mallblock:2,condo:3,garage:2,twin:2};
 
-const CITIES={ic:{name:'Immaculate Conception',plan:icPlan}};
-const CITY_ORDER=['ic'];
+const norwood={area:'Norwood Park',team:'IC Cowboys',logo:'ic.png',hint:'Find the school, church and train!',
+  geo:{...norwoodGeo,greens:campusGreens,river:[]},spawn:[1235,2822],places,station:'depot'};
+const CITY_ORDER=schools.map(s=>s.id);
+const CITIES=Object.fromEntries(schools.map(s=>{
+  const map=neighborhoods[s.id]||norwood;
+  const targets=map===norwood?['icSchool','icChurch']:map.places.slice(0,2).map(p=>p.key);
+  return [s.id,{...map,name:s.name,short:s.short,targets,plan:schoolPlan}];
+}));
 let cityId='ic',city=CITIES.ic;
 let beaten=new Set();
 try{beaten=new Set(JSON.parse(localStorage.getItem('gobbleBeat')||'[]'));}catch{}
@@ -373,7 +385,7 @@ function lotFrame(L){const t=T[L.k]||{w:30,d:30},f=[Math.sin(L.yaw),Math.cos(L.y
 function parkGeom(P){let cx,cy,R;if(P.r!==undefined){cx=P.x;cy=P.y;R=P.r;}else{cx=0;cy=0;for(const q of P){cx+=q[0];cy+=q[1];}cx/=P.length;cy/=P.length;R=0;for(const q of P)R=Math.max(R,Math.hypot(q[0]-cx,q[1]-cy));}
   const inP=(x,y)=>maskAt(x,y)===5&&(P.r!==undefined?Math.hypot(x-cx,y-cy)<P.r-10:inShape(x,y,P));return{cx,cy,R,inP};}
 // reserve a clear patch in each sizeable park for a playground, before trees go in
-function reservePlay(G){G.play=[];for(const P of G.parks){if(P===G.cemetery||campusGreens.includes(P))continue;const{cx,cy,R,inP}=parkGeom(P);if(R<70)continue;
+function reservePlay(G){G.play=[];for(const P of G.parks){if(P===G.cemetery||G.greens.includes(P))continue;const{cx,cy,R,inP}=parkGeom(P);if(R<70)continue;
   const n=R>420?2:1;let got=0;
   for(let t=0;t<80&&got<n;t++){const a=rnd(0,TAU),d=rnd(.15,.6)*R,px=cx+Math.cos(a)*d,py=cy+Math.sin(a)*d;
     if(![[0,0],[45,0],[-45,0],[0,33],[0,-33],[45,33],[-45,-33],[45,-33],[-45,33]].every(([dx,dy])=>inP(px+dx,py+dy)))continue;
@@ -396,7 +408,7 @@ function contextPasses(G,city){
     // service side: a dumpster behind shops, diners, apartments
     if(BACKY.has(L.k)&&Math.random()<.35){const[x,y]=at(-(t.d/2+10),rnd(-t.w/4,t.w/4));placeAt('dumpster',x,y,L.yaw);}}
   // parks: playground, benches + bins along the paths, a food cart where paths meet, picnic tables, ducks at the water
-  for(const P of G.parks){if(P===G.cemetery||campusGreens.includes(P))continue;let cx,cy,R,paths=[];
+  for(const P of G.parks){if(P===G.cemetery||G.greens.includes(P))continue;let cx,cy,R,paths=[];
     if(P.r!==undefined){cx=P.x;cy=P.y;R=P.r;}else{cx=0;cy=0;for(const q of P){cx+=q[0];cy+=q[1];}cx/=P.length;cy/=P.length;R=0;for(const q of P)R=Math.max(R,Math.hypot(q[0]-cx,q[1]-cy));
       if(P.length>3)for(let k=0;k<P.length;k+=Math.max(1,Math.floor(P.length/4)))paths.push(crv([[cx,cy],[(cx+P[k][0])/2+20,(cy+P[k][1])/2-15],P[k]],6));}
     if(R<70)continue;const inP=(x,y)=>maskAt(x,y)===5&&(P.r!==undefined?Math.hypot(x-cx,y-cy)<P.r-10:inShape(x,y,P));
@@ -440,31 +452,32 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
   buildMask(G);PF.mask=performance.now()-T0;
   setGraph(buildGraph(G.segs));PF.graph=performance.now()-T0;
   OCC=new Uint8Array(ON*ON);
-  G.lm=landmarks.map(([k,x,y,yaw])=>({k,x,y,yaw}));
+  const ic=C===CITIES.ic,{rail,sites}=C.geo;
+  G.lm=(ic?landmarks:[]).map(([k,x,y,yaw])=>({k,x,y,yaw}));
   for(const {k,x,y,yaw} of G.lm){
     aabb(mk(k,x,y,{yaw}));
     occMark(x,y,T[k].w+8,T[k].d+8,yaw);
   }
-  for(const zone of [parking,field])occMark(...zone);
-  occMark(1325,3017,96,75,Math.PI-.552);
-  // Keep the rail corridor clear, even where it passes through back yards.
-  for(const track of rail)for(let i=1;i<track.length;i++){
-    const [x,y]=track[i-1],[u,v]=track[i];
-    occMark((x+u)/2,(y+v)/2,Math.hypot(u-x,v-y),12,Math.atan2(y-v,u-x));
+  if(ic){
+    for(const zone of [parking,field,...recreation])occMark(...zone);
+    occMark(1325,3017,96,75,Math.PI-.552);
+  }else{
+    for(const zone of C.parking)occMark(...zone);
+    for(const [,x,y,w,d,yaw] of C.geo.sports)occMark(x,y,w,d,yaw);
+    for(const zone of C.fairways||[])occMark(...zone);
+    reservePaths(C.geo.trails,occMark,14);
   }
-  // Landmarks get first choice of the available lots. Keep each on its real block
-  // where possible, with a modest offset to clear the widened streets.
-  for(const [x,y,w,d,a] of recreation)occMark(x,y,w,d,a);
+  reservePaths(rail,occMark,12);
   G.named=objs.filter(o=>['hospital','school','icGym','icAnnex'].includes(o.k));
   const onCampus=new Set(['npSchool','pool','fieldhouse','courts','edison','onahan','resHS',
     'thecla','theclaHall','crossing','crippen','taftAnnex','outpatient']);
-  for(const {key:k,name,x:cx,y:cy,yaw,w,d} of places){
+  for(const {key:k,name,x:cx,y:cy,yaw,w,d} of C.places){
     let best=null;
-    for(let r=0;r<=170&&!best;r+=5){
+    for(let r=0;r<=(ic?170:300)&&!best;r+=5){
       const steps=Math.max(1,Math.ceil(r*1.2));
       for(let j=0;j<steps;j++){
         const a=j*TAU/steps,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
-        if(!footOK(x,y,w+3,d+3,yaw,onCampus.has(k),SW-2))continue;
+        if(!footOK(x,y,w+3,d+3,yaw,!ic||onCampus.has(k),SW-2))continue;
         best={x,y};break;
       }
     }
@@ -473,27 +486,48 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
     const o=aabb(mk(k,x,y,{yaw}));
     occMark(x,y,w+7,d+7,yaw);
     G.lm.push({k,x,y,yaw});
-    if(name)G.named.push(o);
+    if(name&&!C.targets.includes(k))G.named.push(o);
   }
-  const depot=G.lm.find(l=>l.k==='depot');
-  occMark(depot.x,depot.y,164,60,depot.yaw);
-  reserveGrounds(occMark);
-  for(const [k,x,y,yaw] of equipment){
-    const o=mk(k,x,y,yaw===undefined?null:{yaw});
-    occMark(x,y,o.w,o.d,o.yaw);
+  const depot=G.lm.find(l=>l.k===C.station);
+  if(depot)occMark(depot.x,depot.y,164,60,depot.yaw);
+  if(!ic){
+    const lanes=C.geo.details.filter(([type])=>type==='lane').map(([,points])=>points);
+    reservePaths(lanes,occMark,17);
+    for(const [x,y,w,d,yaw] of C.parking){
+      for(let i=10;i<w-10;i+=14){
+        if(hash(x,i)<.58)continue;
+        const u=i-w/2,v=(i%4===0?1:-1)*(d/2-13);
+        mk('car',x+u*Math.cos(yaw)+v*Math.sin(yaw),y-u*Math.sin(yaw)+v*Math.cos(yaw),{yaw:yaw+HP});
+      }
+    }
+    for(const [x,y,w,,yaw] of C.fairways||[]){
+      mk('ball',x+w*.38*Math.cos(yaw),y-w*.38*Math.sin(yaw));
+    }
   }
-  G.train=railService(rail[1]);
-  G.train.tick(8);
-  for(let i=0;i<5;i++){
-    const car=mk('commuter',0,0,{v:i?1:0,carIndex:i});
-    G.train.position(car);G.named.push(car);
+  if(ic){
+    reserveGrounds(occMark);
+    for(const [k,x,y,yaw] of equipment){
+      const o=mk(k,x,y,yaw===undefined?null:{yaw});
+      occMark(x,y,o.w,o.d,o.yaw);
+    }
+  }
+  if(depot){
+    G.train=railService(rail[ic?1:0],ic?undefined:depot);
+    G.train.tick(8);
+    for(let i=0;i<5;i++){
+      const car=mk('commuter',0,0,{v:i?1:0,carIndex:i});
+      G.train.position(car);G.named.push(car);
+    }
   }
   // Street-facing rows can share a block even when individual parcels are
   // narrower than the playable houses. Keep the real street grid and green space.
   const CH=buildChains();
   // Diagonal retail strips along Northwest Highway. Favor narrow attached
   // stores on both sides, leaving space for the station grounds by the tracks.
-  const businessStrip=(x,y)=>x>=1590&&x<=4250&&Math.abs(y-(x<2862?.8*x-375:.75*x-232))<124;
+  const businessStrip=(x,y)=>!ic?
+    C.geo.shops.some(poly=>inShape(x,y,poly))||
+      (C===CITIES.juliana&&Math.abs(y-.84*x-1866)<130&&x<2120):
+    x>=1590&&x<=4250&&Math.abs(y-(x<2862?.8*x-375:.75*x-232))<124;
   function placeLot(k,x,y,yaw){
     const t=T[k];
     if(!footOK(x,y,t.w+1,t.d+1,yaw,false,SW+1))return false;
@@ -507,7 +541,7 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
     while(t<ch.len-ch.mB-14){
       const [x,y,ux,uy]=ptAt(ch.pts,ch.cum,t);
       const nx=-uy*side,ny=ux*side,yaw=Math.atan2(-nx,-ny);
-      const f=hash(x,y,side),circle=x>1600&&x<2550&&y>2000&&y<3070;
+      const f=hash(x,y,side),circle=ic&&x>1600&&x<2550&&y>2000&&y<3070;
       const shops=businessStrip(x,y);
       const k=shops?'storefront':retail&&f<.64?'shop':circle&&f<.5?'victorian':f<.18?'house':f<.33?'threeflat':'bungalow';
       let added=false;
@@ -578,8 +612,14 @@ function genCity(){const T0=performance.now(),C=city,G=C.plan();CITYGEO=G;LOTS=[
     if(land<5)continue;const st=G.styles[G.district(x+80,y+80)];blocks.push({x,y,s:160,type:park>8?'park':(st&&st.zone)||'shops'});}
   spawnTraffic(Math.round(RG.total/480));
   // A row of small pickups along the school-side walk and the playground.
-  for(let i=-3;i<=3;i++)mk(i%2?'ball':'cone',1219+i*13,2842+i*8);
-  for(const [k,x,y] of [['swings',1153,2981],['slide',1178,2999],['ball',1195,3030],['ball',1220,3040],['bench',1250,3038]])mk(k,x,y);
+  if(!ic){
+    const [x,y]=C.spawn;
+    for(let i=-3;i<=3;i++)mk(i%2?'ball':'cone',x+i*12,y+18);
+    for(const [,u,v] of C.geo.sports)mk('ball',u,v);
+  }else{
+    for(let i=-3;i<=3;i++)mk(i%2?'ball':'cone',1219+i*13,2842+i*8);
+    for(const [k,x,y] of [['swings',1153,2981],['slide',1178,2999],['ball',1195,3030],['ball',1220,3040],['bench',1250,3038]])mk(k,x,y);
+  }
   PF.all=performance.now()-T0;
 }
 
@@ -602,12 +642,13 @@ const band=(P,w)=>offs(P,w/2).concat(offs(P,-w/2).reverse());
 function lineAt(P,v,axis){// value of the other coordinate where a polyline crosses axis value v (axis 0: given x find y)
   for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if((a[axis]-v)*(b[axis]-v)<=0&&a[axis]!==b[axis]){const t=(v-a[axis])/(b[axis]-a[axis]);return a[1-axis]+(b[1-axis]-a[1-axis])*t;}}
   return null;}
-function icPlan(){
+function schoolPlan(){
+  const {streets,parks,greens,rail,river}=this.geo;
   const segs=[];
   streets.forEach(([width,original],sid)=>{
     const w=({34:46,44:56,56:68,64:80})[width]||width;
     // Preserve the turning points of East and West Circle, rounding the bends.
-    const circle=original[0][0]===1925&&original[0][1]===3044&&original.length>6;
+    const circle=this===CITIES.ic&&original[0][0]===1925&&original[0][1]===3044&&original.length>6;
     const path=circle?crv(original,3):original;
     for(let i=1;i<path.length;i++){
       const [x1,y1]=path[i-1],[x2,y2]=path[i];
@@ -617,8 +658,8 @@ function icPlan(){
   const res={zone:'houses',dens:.46,ppl:1.42,tree:.42,fill:[
     ['tree',5],['bush',2],['bench',.5],['flower',1],['person',.6],['ball',.7],['bike',.4],['dog',.3]
   ]};
-  return {land:[[[0,NORTH],[W,NORTH],[W,SOUTH],[0,SOUTH]]],parks:[...parks,...campusGreens],rail,segs,
-    lakes:[],rivers:[],clusters:[],noroad:[],district:()=> 'res',styles:{res},
+  return {land:[[[0,NORTH],[W,NORTH],[W,SOUTH],[0,SOUTH]]],parks:[...parks,...greens],greens,rail,segs,
+    lakes:[],rivers:river.map(pts=>({pts,w:34})),clusters:[],noroad:[],district:()=> 'res',styles:{res},
     outer:'#91bc8a',ground:'#b6d990'};
 }
 
@@ -632,7 +673,7 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
   for(let y=12;y<W;y+=24)for(let x=12;x<W;x+=24){const st=G.styles[G.district(x,y)];if(st&&st.tint)disk(x+hash(x,y)*8-4,y+hash(y,x)*8-4,19,st.tint);}
   g.fillStyle='#94d894';g.beginPath();for(const s of G.parks)shapePath(s);g.fill();
   if(G.cemLanes)for(const l of G.cemLanes)polyStroke(l,'#d8cba5',10);
-  for(const s of G.parks)if(s.r===undefined&&s.length>3&&s!==G.cemetery&&!campusGreens.includes(s)){let cx=0,cy=0;for(const p of s){cx+=p[0];cy+=p[1];}cx/=s.length;cy/=s.length;
+  for(const s of G.parks)if(s.r===undefined&&s.length>3&&s!==G.cemetery&&!G.greens.includes(s)){let cx=0,cy=0;for(const p of s){cx+=p[0];cy+=p[1];}cx/=s.length;cy/=s.length;
     g.save();g.beginPath();shapePath(s);g.clip();for(let k=0;k<s.length;k+=Math.max(1,Math.floor(s.length/4)))polyStroke(crv([[cx,cy],[(cx+s[k][0])/2+20,(cy+s[k][1])/2-15],s[k]],6),'#e6d7ae',8);g.restore();}
   for(const s of G.lakes){g.beginPath();shapePath(s);g.strokeStyle='#d6c9a5';g.lineWidth=12;g.stroke();g.fillStyle=WAT;g.fill();}
   for(const r of G.rivers){polyStroke(r.pts,'#d6c9a5',r.w+12);}
@@ -649,8 +690,8 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
     rect(-3,d/2-4,6,18,'#eadcc8');
     g.restore();
   }
-  paintParks(g);
-  for(const path of rail){
+  if(city===CITIES.ic)paintParks(g);else paintGrounds(g,city);
+  for(const path of G.rail){
     polyStroke(path,'#958b81',14);
     g.save();g.setLineDash([1,6]);polyStroke(path,'#634e47',5);g.restore();
     for(const d of [-3,3])polyStroke(offs(path,d),'#dbdcda',1.6);
@@ -663,10 +704,12 @@ function paintCity(){const G=CITYGEO,WAT='#5fb6df';
     paintFrontage(g,k,w,d);
     g.restore();
   }
-  const station=G.lm.find(l=>l.k==='depot');
-  g.save();g.translate(station.x,station.y);g.rotate(-station.yaw);
-  rect(-80,18,160,9,'#ccccbf');rect(-80,25,160,2,'#ffd03b');g.restore();
-  paintCampus(g);
+  const station=G.lm.find(l=>l.k===city.station);
+  if(station){
+    g.save();g.translate(station.x,station.y);g.rotate(-station.yaw);
+    rect(-80,18,160,9,'#ccccbf');rect(-80,25,160,2,'#ffd03b');g.restore();
+  }
+  if(city===CITIES.ic)paintCampus(g);
 }
 
 /* ================= 3D setup ================= */
@@ -732,7 +775,7 @@ function glossOf(c,d){const s=typeof c==='string'?c.toLowerCase():'';return GLAS
 const VEHICLES=new Set(['car','taxi','cab','bus','dbus','fire','garbage','icecream','speedboat','sailboat','tug','watertaxi','tourboat','yacht']);
 function wheels(p,xs,z,r=4){for(const x of xs)for(const s of[-1,1])p.add(new THREE.CylinderGeometry(r,r,3,8),DARK,x,r,s*z,Math.PI/2);}
 const BUILD={
-  ...campus,...models,
+  ...campus,...models,...Object.fromEntries(newPlaces.map(p=>[p.key,p.build])),
   cone(p){p.box(10,1.5,10,'#545968');p.cyl(.6,4,12,10,'#fc7d37',0,1.5);p.cyl(2.3,3.1,2.2,10,'#fff6ea',0,6);},
   hydrant(p){p.cyl(4.5,4.5,1.5,10,'#a52535');p.cyl(3.4,3.8,9,10,'#d63a4a',0,1.5);p.box(11,2.6,2.6,'#b02c3b',0,6);
     p.add(new THREE.SphereGeometry(3.6,10,6,0,TAU,0,Math.PI/2),'#e84656',0,10.5);p.cyl(.8,.8,2,6,'#ff8991',0,13.5);},
@@ -3090,7 +3133,7 @@ function grow(h,pts){h.xp+=pts;const L=lvOf(h.xp);
     if(h===player){addPopup(h.x,h.y,'LEVEL UP!','#ffd23a',h);lvlSound();buzz(30);shake=Math.max(shake,6);}}}
 function mkHole(name,color,bot){return{xp:0,lvl:1,rTo:R0,rFrom:R0,lvT:1,name,color,bot,x:0,y:0,r:R0,score:0,alive:true,respawn:0,dx:0,dy:0,think:0,target:null,wx:0,wy:0,spd:bot?rnd(.95,1):1};}
 function spawn(h){
-  if(!h.placed&&((!MP.on&&h===player)||(MP.on&&h.pid===MP.roster[0].id))){h.placed=true;h.x=1235;h.y=2822;h.alive=true;h.target=null;return;}
+  if(!h.placed&&((!MP.on&&h===player)||(MP.on&&h.pid===MP.roster[0].id))){h.placed=true;[h.x,h.y]=city.spawn;h.alive=true;h.target=null;return;}
   for(let t=0;t<60;t++){const p=randRoadPt();if(!p)break;const[x,y]=p;if(x<120||y<NORTH+120||x>W-120||y>SOUTH-120)continue;h.x=x;h.y=y;
     if(holes.every(o=>o===h||!o.alive||Math.hypot(o.x-x,o.y-y)>o.r+h.r+250))break;}
   h.alive=true;h.target=null;
@@ -3251,7 +3294,7 @@ function buildGroundMask(){const n=gmcv.width,c=gmcv.getContext('2d',{willReadFr
   // The color classifier above mistakes blue courts for water and paints
   // procedural grass over green fields. Keep their original painted detail.
   c.save();c.scale(n/W,n/W);c.globalCompositeOperation='destination-out';
-  paintParks(c);paintCampus(c);
+  if(city===CITIES.ic){paintParks(c);paintCampus(c);}else paintGrounds(c,city);
   c.restore();
   gMaskTex.needsUpdate=true;
 }
@@ -3342,7 +3385,7 @@ function updateCampusGuide(){
   if(guide.hidden)return;
   const dx=target.x-player.x,dy=target.y-player.y;
   guide.querySelector('i').style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
-  const name=target.k==='icSchool'?'IC School':'IC Church';
+  const name=city.short+(target.k===city.targets[0]?' School':cityId==='queens'?' Basilica':' Church');
   const level=LVR.findIndex((r,i)=>i>0&&r*.92>target.r);
   guide.querySelector('span').textContent=name+(player.lvl<level?' · Lv '+level:' · Gobble!');
 }
@@ -3369,8 +3412,9 @@ function newGame(){
   else for(const h of holes)spawn(h);
   for(const h of holes){holeMeshes(h);}
   initPhysics();
-  campusTargets=objs.filter(o=>o.k==='icSchool'||o.k==='icChurch');
+  campusTargets=city.targets.map(key=>objs.find(o=>o.k===key));
   UNL=UNLOCKS.filter(u=>objs.some(o=>o.k===u[0]));
+  if(city!==CITIES.ic)UNL.push(...city.targets.map(k=>[k,'','Gobble '+STICK_NAME[k]+'!']));
   for(const[k]of UNL)if(T[k].r<player.rTo*.92)unlocked.add(k);
   roundLen=winBy==='score'?2400:timeLen;timeLeft=roundLen;raceT=0;state='play';resetStar();introStart();
   ['menu','over'].forEach(i=>$(i).classList.add('hidden'));
@@ -3409,7 +3453,12 @@ function introStart(){
     introRoute.unshift(pending.shift());
   }
   introT=INTRO;
-  $('campusCard').classList.remove('hidden');
+  $('campusGuide').querySelector('img').src='img/'+city.logo;
+  const card=$('campusCard');
+  card.querySelector('img').src='img/'+city.logo;
+  card.querySelector('small').textContent=city.area.toUpperCase();
+  $('campusTeam').textContent=city.team;
+  card.classList.remove('hidden');
   $('msg').classList.add('flyover');
   introMessage();
 }
@@ -3631,7 +3680,7 @@ function deactivate(o){__dbg.deact++;const t=o.body.translation(),q=o.body.rotat
   setInst(o);}
 const BIG16=()=>.92*lvR(15),BIG21=()=>.92*lvR(20),BIG8=()=>.92*lvR(7),BIG13=()=>.92*lvR(12),BIG5=()=>.92*lvR(4),BIG11=()=>.92*lvR(10),BIG15=()=>.92*lvR(14),BIG20=()=>.92*lvR(19);   // too big for a level-10 / level-14 hole => level 11+ / 15+ item
 function creditEat(o,h){__dbg.eat++;if(h.net){h.chomp=Math.min(1,h.chomp+.45);return;}const pv=Math.round(o.pts+(o.r>=BIG5()?1:0)+(o.r>=BIG11()?1:0)+(o.r>=BIG15()?1:0)+(o.r>=BIG20()?4:0)+(o.r>=BIG8()?1:0)+(o.r>=BIG13()?2:0)+(o.r>=BIG5()?1:0)+(o.r>=BIG21()?5:0)+(o.r>=BIG16()?1:0));h.score+=pv;h.chomp=Math.min(1,h.chomp+(o.r>h.r*.25?1:.45));grow(h,pv);
-  if(h===player){if(o.k==='icChurch'||o.k==='icSchool')roundNews.push((o.k==='icChurch'?'IC Church':'IC School')+' +'+pv+'!');
+  if(h===player){if(city.targets.includes(o.k))roundNews.push(STICK_NAME[o.k]+' +'+pv+'!');
     sfx(o.r);rewardsEat(o,h);if(!pend.pts)pend.t=.4;pend.pts+=pv;if(o.r>30){buzz(25);shake=Math.min(8,o.r*.07);}}}
 function nearestHole(o){let best=null,bd=1e9;for(const h of holes){if(!h.alive)continue;const d=Math.hypot(h.x-o.x,h.y-o.y)-h.r;if(d<bd){bd=d;best=h;}}return[best,bd];}
 function stepPhysics(dt){
@@ -3830,7 +3879,7 @@ function eatHole(a,b){
 }
 let animT=0;
 function update(dt,elapsed=dt){animT+=dt;SWAY_U.value=animT;trafficFollow(dt);
-  CITYGEO.train.tick(dt);
+  CITYGEO.train?.tick(dt);
   for(const o of objs){if(o.fall||o.body||o.pose)continue;
     if(o.k==='commuter'){CITYGEO.train.position(o);continue;}
     if(o.k==='person'&&state==='play'&&personStep(o,dt))continue;
@@ -4033,12 +4082,14 @@ function frame(now){
 /* ================= rewards: coins, trails, daily challenges, sticker book, city stars ================= */
 const TRAILS={none:{name:'No trail',price:0},sparkles:{name:'Sparkles',price:100,cols:['#fff6a8','#ffffff','#ffd23f']},bubbles:{name:'Bubbles',price:120,cols:['#bfe9ff','#e6f7ff','#8fd3ff']},
   confetti:{name:'Confetti',price:150,cols:['#ff5a6a','#ffd23f','#5ff0a0','#5fc8ff','#ff9ff3']},hearts:{name:'Hearts',price:150,cols:['#ff5a8a','#ff9fc0','#ff2f6a']},fire:{name:'Fire',price:250,cols:['#ff7a00','#ffd23f','#ff3a00']}};
-const STICKERS=[
+const NORWOOD_STICKERS=[
   ['icSchool','IC School'],['icChurch','IC Church'],['icGym','IC Gym'],['icAnnex','IC Annex'],
   ['hospital','Resurrection'],['school','Taft High School'],...stickers
 ];
+const STICKERS=[...NORWOOD_STICKERS,...newPlaces.map(p=>[p.key,p.name])];
 const STICK_NAME=Object.fromEntries(STICKERS);
 const STICK_ICON={
+  ...Object.fromEntries(newPlaces.map(p=>[p.key,p.icon])),
   icSchool:'🤠',icChurch:'⛪',icGym:'🏀',icAnnex:'📓',hospital:'🏥',school:'🏈',
   npSchool:'🏫',crossing:'🏡',crippen:'🏛️',depot:'🚉',seven:'🏪',engine119:'🚒',
   roden:'📚',post:'📬',gyros:'🥙',wash:'🚗',vet:'🐾',music:'🎸',norwoodDiner:'🥞',
@@ -4116,10 +4167,10 @@ if(!BG)Cloud.start(cloudProfile()).then(p=>{if(!Cloud.on)return;useOwnPeerServer
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
 // three challenges a day, the same for everyone on that date
-function dailyList(){const d=today();if(SAVE.daily&&SAVE.daily.date===d){for(const c of SAVE.daily.list)if(c.type==='win')c.city='ic';return SAVE.daily.list;}
+function dailyList(){const d=today();if(SAVE.daily&&SAVE.daily.date===d){for(const c of SAVE.daily.list)if(c.type==='win'&&!CITY_ORDER.includes(c.city))c.city='ic';return SAVE.daily.list;}
   let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))>>>0;const r=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296;};
   const gs=Object.keys(EAT_GROUPS).filter(g=>g!=='boats'),g1=gs[Math.floor(r()*gs.length)];let g2=gs[Math.floor(r()*gs.length)];if(g2===g1)g2=gs[(gs.indexOf(g1)+1)%gs.length];
-  const n={cars:25,trees:40,people:30,animals:15,buses:6,benches:20};const city='ic';
+  const n={cars:25,trees:40,people:30,animals:15,buses:6,benches:20};const city=CITY_ORDER[h%CITY_ORDER.length];
   const list=[{type:'eat',g:g1,n:n[g1],prog:0,coins:40},{type:'level',n:[10,12,15][Math.floor(r()*3)],prog:0,coins:40},r()<.5?{type:'eat',g:g2,n:n[g2],prog:0,coins:40}:{type:'win',city,n:1,prog:0,coins:60}];
   SAVE.daily={date:d,list};saveGame();return list;}
 function dailyText(c){return c.type==='eat'?'Gobble '+c.n+' '+GROUP_NAME[c.g]:c.type==='level'?'Reach level '+c.n+' in one round':'Win a round in '+CITIES[c.city].name;}
@@ -4167,7 +4218,7 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       return `<div class="xitem ${on?'on':''}"><div class="tv">${(k.cols||[]).map(c=>`<i style="background:${c}"></i>`).join('')}</div>${esc(k.name)}${btn}</div>`;}).join('')+'</div>';}
   if(xTab==='daily'){const L=dailyList(),n=new Date(),mid=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),hrs=Math.ceil((mid-n)/36e5);
     h=`<p class="xnote">New challenges in ${hrs} h. Finish all 3 every day to grow your streak${SAVE.streak?' (now '+SAVE.streak+')':''}.</p>`+L.map(c=>`<div class="dch ${c.done?'done':''}">${esc(dailyText(c))}<small><span class="coin"></span>${c.coins}</small><div class="bar"><i style="width:${Math.round(c.prog/c.n*100)}%"></i></div></div>`).join('');}
-  if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best IC rounds.</p><div id="xCities">Loading…</div>';
+  if(xTab==='top'){h='<div id="xChamps"></div><p class="xnote">Best rounds by school.</p><div id="xCities">Loading…</div>';
     const champs=L=>{const el=$('xChamps');if(!el)return;const P=L.points;
       el.innerHTML=`<div class="xtop champs"><b>Gobble Score champions</b>${L.list.length?'<ol>'+L.list.slice(0,10).map(r=>`<li><span>${esc(r.name)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')+'</ol>':'<small>Nobody yet. Play a round to get on the board!</small>'}
         <div class="how2">School won ${P.city} · star ${P.star} · sticker ${P.sticker} · win ${P.win} · round ${P.game} · minute played ${P.minute} · skin or trail ${P.item} · streak day ${P.streak}</div></div>`;};
@@ -4185,10 +4236,18 @@ function renderExtras(){updCoins();[...$('xTabs').children].forEach(b=>b.classLi
       `<div class="xme"><b>I played before</b><small>Type the name and PIN you saved on your other phone. What you did on this phone is kept too.</small>
         <input id="rsName" maxlength="12" placeholder="Name" autocomplete="off"><input id="rsPin" maxlength="4" placeholder="PIN" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
         <button data-act="restore">Get my progress</button></div><p class="xerr" id="meErr" role="alert"></p>`;}
-  if(xTab==='stickers'){const got=STICKERS.filter(([k])=>SAVE.stickers.includes(k)).length;h=`<p class="xnote">${got} of ${STICKERS.length} landmarks gobbled. Each new one is worth 25 coins.</p><div class="xgrid">`+STICKERS.map(([k,n])=>{
-    const got=SAVE.stickers.includes(k);
-    return `<div class="stk${got?' got':''}"><b aria-hidden="true">${STICK_ICON[k]||'★'}</b>${esc(n)}${got?' ✓':''}</div>`;
-  }).join('')+'</div>';}
+  if(xTab==='stickers'){
+    const got=STICKERS.filter(([k])=>SAVE.stickers.includes(k)).length;
+    h=`<p class="xnote">${got} of ${STICKERS.length} landmarks gobbled. Each new one is worth 25 coins.</p>`;
+    for(const id of CITY_ORDER){
+      const map=CITIES[id];
+      const list=id==='ic'?NORWOOD_STICKERS:map.places.map(p=>[p.key,p.name]);
+      h+=`<h3>${map.area} · ${list.filter(([k])=>SAVE.stickers.includes(k)).length}/${list.length}</h3><div class="xgrid">`+list.map(([k,n])=>{
+        const got=SAVE.stickers.includes(k);
+        return `<div class="stk${got?' got':''}"><b aria-hidden="true">${STICK_ICON[k]||'★'}</b>${esc(n)}${got?' ✓':''}</div>`;
+      }).join('')+'</div>';
+    }
+  }
   $('xBody').innerHTML=h;}
 $('xTabs').onclick=e=>{const b=e.target.closest('button');if(b){xTab=b.dataset.t;renderExtras();}};
 $('xBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
@@ -4234,7 +4293,9 @@ $('dice').onclick=()=>{const n=FUN_NAMES[Math.floor(Math.random()*FUN_NAMES.leng
 let bgOrbit=null;
 function menuBackdrop(){
   if(bgOrbit)return;
-  newTown();bgOrbit={x:1240,y:2900,R:105,t:0};cam.x=1345;cam.y=2900;
+  newTown();
+  const [x,y]=city===CITIES.ic?[1240,2900]:city.spawn;
+  bgOrbit={x,y,R:105,t:0};cam.x=x+105;cam.y=y;
 }
 function updLen(){const sc=winBy==='score';$('goals').style.display=sc?'':'none';$('lens').style.display=sc?'none':'';$('lensLbl').textContent=sc?'Race to level':'Round length';
   if(sc){const L=+$('goalR').value;goal=lvPts(L);$('lenV').textContent='Lv '+L+' · '+goal.toLocaleString()+' pts';}else{const m=+$('lenR').value;roundLen=timeLen=m*60;$('lenV').textContent=m+' min';}
@@ -4244,27 +4305,27 @@ $('lenR').oninput=updLen;$('goalR').oninput=updLen;
 optGroup('wins',v=>{winBy=v;updLen();roundLen=v==='score'?2400:timeLen;});updLen();
 function showBest(){try{const b=+localStorage.getItem('gobblePhysBest');if(b)$('best').textContent='Best score: '+b;}catch(e){}}
 try{const n=localStorage.getItem('gobbleName');if(n&&n.trim()!=='Me')$('name').value=n;}catch(e){}showBest();
-// The start screen is three steps: 1 Play / Play with friends, 2 name + type of game, 3 school, then Play IC starts the game
+// The start screen is three steps: 1 Play / Play with friends, 2 name + type of game, 3 school, then Play starts the game
 // (or, for friends, opens the host/join screen).
 let menuFriends=false,physReady=false;
 const schoolTiles=[...$('schoolMaps').querySelectorAll('[data-school]')];
 let selectedSchool='ic';
 function showSchool(){
-  const ready=selectedSchool==='ic';
+  const map=CITIES[selectedSchool];
   for(const tile of schoolTiles){
     const active=tile.dataset.school===selectedSchool;
     tile.classList.toggle('on',active);tile.setAttribute('aria-pressed',String(active));
-    if(active)$('schoolInfo').textContent=ready?'Play as the '+schoolOf(myColor).team+' in Norwood Park. Find the school, church and train!':
-      tile.querySelector('span').textContent+' is coming soon. Pick IC to play today.';
   }
-  $('go3').disabled=!ready||(!physReady&&!menuFriends);
-  $('go3').textContent=!ready?'Coming soon':menuFriends?'Open lobby':physReady?'Play IC!':'Loading…';
+  $('schoolInfo').textContent=menuFriends?'The host’s map is used for everyone. Your pick is '+map.area+'.':
+    'Play as the '+schoolOf(myColor).team+' in '+map.area+'. '+map.hint;
+  $('go3').disabled=!physReady&&!menuFriends;
+  $('go3').textContent=menuFriends?(QM.pending?'Find players':'Open lobby'):physReady?'Play '+map.short+'!':'Loading…';
 }
 for(const tile of schoolTiles)tile.onclick=()=>{selectedSchool=tile.dataset.school;showSchool();};
 function menuStep(n){
   const m=$('menu');m.dataset.step=n;m.scrollTop=0;
   $('step2').scrollTop=0;
-  $('next2').textContent=inviteCode?'Join game':QM.pending?'Find players':'NEXT';
+  $('next2').textContent=inviteCode?'Join game':'NEXT';
   showSchool();
 }
 let inviteCode='';
@@ -4279,11 +4340,13 @@ function needName(){const el=$('nameMsg'),i=$('name');el.className='namemsg bad'
   i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();}
 $('next2').onclick=async()=>{if(!nameOk())return needName();if(!(await nameReady()))return nameShake();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}cloudDirty();boardName(true);
   if(inviteCode){menuStep(1);mpOpen(inviteCode);inviteCode='';return;}
-  if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}
   menuStep(3);
 };
 $('back3').onclick=()=>menuStep(2);
-$('go3').onclick=async()=>{if(selectedSchool!=='ic')return;if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}if(menuFriends)mpOpen();else newGame();};
+$('go3').onclick=async()=>{if(!nameOk()){menuStep(2);return needName();}if(!(await nameReady())){menuStep(2);return nameShake();}initAudio();try{localStorage.setItem('gobbleName',$('name').value);}catch(e){}
+  cityId=selectedSchool;city=CITIES[cityId];
+  if(QM.pending){QM.pending=false;menuStep(1);qmStart();return;}
+  if(menuFriends)mpOpen();else newGame();};
 
 $('again').onclick=()=>{initAudio();if(MP.on){if(MP.host)mpStartRound();return;}newGame();};
 $('toMenu').onclick=()=>{updCoins();mpLeave();$('over').classList.add('hidden');menuFriends=false;menuStep(2);$('menu').classList.remove('hidden');$('mute').classList.add('hidden');state='menu';
@@ -4396,7 +4459,7 @@ function mpInviteUrl(){const u=new URL(location.href);u.search='';u.hash='';u.se
 async function mpShareInvite(){const url=mpInviteUrl(),b=$('mpShare');
   try{if(navigator.share){await navigator.share({title:'Gobble Town',text:'Join my Gobble Town game! Code '+MP.net.code,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   try{await navigator.clipboard.writeText(url);b.textContent='Link copied!';setTimeout(()=>b.textContent='Send invite link',1800);}catch(e){mpErr(url);}}
-function mpOpen(code){mpErr('');mpView(MP.on?'room':'home');if(code)$('mpCode').value=cleanCode(code);$('mp').classList.remove('hidden');}
+function mpOpen(code){$('mpSet').textContent='The host chooses the map and game settings.';mpErr('');mpView(MP.on?'room':'home');if(code)$('mpCode').value=cleanCode(code);$('mp').classList.remove('hidden');}
 function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
   $('mpList').innerHTML=schoolRoster(MP.lobby,MP.me).map(p=>`<div class="${p.id===MP.me?'me':''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · ${schoolOf(p.color).team}</span><span>${p.id==='host'?'host':p.id===MP.me?'you':''}</span></div>`).join('')+
     Array.from({length:MP_MAX-MP.lobby.length},()=>'<div class="empty"><span>Open spot</span></div>').join('');
@@ -4404,6 +4467,7 @@ function mpRenderLobby(){$('mpCodeV').textContent=MP.net?MP.net.code:'----';
   const showInvite=MP.host&&!!MP.net;$('mpQr').classList.toggle('hidden',!showInvite);$('mpShare').classList.toggle('hidden',!showInvite);
   if(showInvite&&$('mpQr').dataset.code!==MP.net.code){$('mpQr').dataset.code=MP.net.code;
     try{const q=qrcode(0,'M');q.addData(mpInviteUrl());q.make();$('mpQr').innerHTML=q.createSvgTag({cellSize:5,margin:3,scalable:true});}catch(e){$('mpQr').classList.add('hidden');}}
+  $('mpSet').textContent=city.name+' · '+city.area;
   $('mpStart').classList.toggle('hidden',!MP.host);$('mpBotsL').classList.toggle('hidden',!MP.host);$('mpSet').classList.toggle('hidden',!MP.host);}
 function mpWire(n){n.on('msg',mpHandle).on('leave',id=>{if(MP.host)mpGuestLeft(id);}).on('lost',()=>mpDropped('Lost the connection to the host.')).on('error',e=>console.warn('net',e));}
 function mpMe(){return{name:(($('name').value||'Me').trim().slice(0,12)||'Me'),color:myColor,skin:'classic',trail:SAVE.trail};}
